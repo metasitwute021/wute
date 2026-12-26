@@ -63,6 +63,7 @@ wss.on("connection", (ws) => {
   ws.send(JSON.stringify({ event: "gift", data: { uniqueId: "gifter", nickname: "x" } }));
 });
 await host.fill("#word", "สุ่ม");
+await host.selectOption("#claim", "0"); // การยืนยันตัวผู้ชนะตรวจใน live.mjs
 await host.click("#tk");
 await host.waitForFunction(() => document.querySelectorAll("#pool li").length === 54);
 await host.waitForTimeout(500);

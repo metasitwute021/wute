@@ -62,6 +62,7 @@ button{cursor:pointer}
 h2{font:600 19px/1.4 Mitr,"Noto Sans Thai",sans-serif;margin:0 0 8px}
 .panel label{display:block;font-weight:600;margin-top:10px}
 .panel p{margin:6px 0}
+.list li.quiet span{opacity:.62}
 .note{font-size:14px;color:#3f467c}
 .field{width:100%;min-height:46px;padding:8px 12px;border:1.5px solid #7c83bd;border-radius:8px;background:#fff;font-size:16px}
 textarea.field{height:96px;resize:vertical}
@@ -98,7 +99,7 @@ textarea.field{height:96px;resize:vertical}
       <div class="winner" id="winner" aria-live="assertive" hidden></div>
       <div class="act">
         <button class="go" id="go">สุ่มชื่อ</button>
-        <button class="again" id="again" hidden>ไม่อยู่ในไลฟ์ สุ่มแทน</button>
+        <button class="again" id="again" hidden></button>
       </div>
     </div>
   </main>
@@ -128,7 +129,12 @@ textarea.field{height:96px;resize:vertical}
       <p class="note" id="tkNote">ใช้บนคอม เปิดโปรแกรม TikFinity แล้วเชื่อมกับไลฟ์ของคุณก่อน จากนั้นกดเชื่อมต่อ</p>
       <label for="word">นับเฉพาะคอมเมนต์ที่มีคำว่า</label>
       <input class="field" id="word" maxlength="30" placeholder="เว้นว่างไว้ = ทุกคนที่คอมเมนต์">
-      <div class="row"><button class="btn main" id="tk">เชื่อมต่อ</button></div>
+      <label for="idle">พักชื่อคนที่เงียบไปเกิน</label>
+      <select class="field" id="idle"><option value="0">ไม่พัก ทุกชื่อได้ลุ้น</option><option value="2">2 นาที</option><option value="5">5 นาที</option><option value="10">10 นาที</option><option value="20">20 นาที</option></select>
+      <label for="claim">ผู้ชนะต้องพิมพ์ในแชตภายใน</label>
+      <select class="field" id="claim"><option value="0">ไม่ต้องยืนยัน</option><option value="30">30 วินาที</option><option value="45">45 วินาที</option><option value="60">60 วินาที</option><option value="90">90 วินาที</option></select>
+      <p class="note">TikTok ไม่บอกว่าใครออกจากไลฟ์ จึงดูจากการคอมเมนต์ กดหัวใจ ส่งของขวัญ หรือเข้าไลฟ์ คนที่พักอยู่พิมพ์อะไรก็ได้เพื่อกลับมาลุ้น ชื่อที่ใส่เองเช็กไม่ได้ จึงได้ลุ้นเสมอ</p>
+      <div class="row"><button class="btn main" id="tk">เชื่อมต่อ</button><button class="btn" id="demo">ลองไลฟ์จำลอง</button></div>
       <p class="status" id="tkMsg" role="status"></p>
     </section>
 
@@ -179,10 +185,11 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scene = window.makeStage3d?.($("stage"), calm) ?? null;
 
 /* ---------- ข้อมูล ---------- */
-// entries: {key, name, id, no}  key กันชื่อซ้ำ, id คือ @ชื่อผู้ใช้ (ถ้ามี)
-const blank = { title: "", word: "", open: true, muted: false, entries: [], wins: [], next: 1, round: 0, after: 0 };
+// entries: {key, name, id, no, seen}  key กันชื่อซ้ำ, id คือ @ชื่อผู้ใช้ (ถ้ามี), seen คือเวลาที่ขยับล่าสุดในไลฟ์
+const blank = { title: "", word: "", open: true, muted: false, entries: [], wins: [], next: 1, round: 0, after: 0, idle: 5, claim: 45, tkAt: 0 };
 let s = { ...blank };
 try { s = { ...blank, ...JSON.parse(localStorage.giveaway ?? "{}") }; } catch {}
+s.entries = s.entries.filter((e) => !e.demo); s.wins = s.wins.filter((e) => !e.demo); // ชื่อจากไลฟ์จำลองไม่เก็บข้ามรอบ
 let keys = new Set([...s.entries, ...s.wins].map((e) => e.key));
 let busy = false, current = null, online = false, pass = "";
 try { pass = localStorage.hostPass ?? ""; } catch {}
@@ -202,9 +209,44 @@ function addName(rawName, rawId) {
   const key = keyOf(rawId || rawName);
   if (!key || keys.has(key)) return false;
   keys.add(key);
-  s.entries.push({ key, name, id: rawId ? "@" + key : "", no: s.next++ });
+  s.entries.push({ key, name, id: rawId ? "@" + key : "", no: s.next++, seen: Date.now(), ...(demo && rawId && { demo: true }) });
   return true;
 }
+
+/* ---------- ใครยังอยู่ในไลฟ์ ---------- */
+// ไม่มีสัญญาณบอกตอนคนออกจากไลฟ์ จึงนับจากความเคลื่อนไหวล่าสุด แล้วให้ผู้ชนะยืนยันตัวอีกชั้น
+let tkOn = false, demo = null, claim = null; // claim: {state: "wait" | "yes" | "no", until} ของผู้ชนะที่โชว์อยู่
+const linked = () => tkOn || !!demo;
+// ตอนหลุดการเชื่อมต่อ หยุดนาฬิกาไว้ที่ข้อมูลล่าสุด จะได้ไม่พักทุกคนเพราะเน็ตของสตรีมเมอร์
+const here = (e) => !e.id || !s.idle || (linked() ? Date.now() : s.tkAt) - (e.seen ?? 0) <= s.idle * 60000;
+const live = () => s.entries.filter(here);
+function touch(key) {
+  const e = s.entries.find((o) => o.key === key);
+  if (e) { const back = !here(e); e.seen = Date.now(); if (back) render(); }
+  if (claim?.state === "wait" && current?.key === key) settle("yes");
+}
+function settle(state) {
+  claim = { state };
+  current.claim = state; current.absent = state === "no";
+  tone(state === "yes" ? 1047 : 196, 0, .5, .25);
+  save(); render();
+}
+let quietKey = "";
+setInterval(() => {
+  if (claim?.state === "wait") {
+    if (!linked()) { claim = null; delete current.claim; } // หลุดการเชื่อมต่อ ตัดสินแทนไม่ได้ ให้สตรีมเมอร์ดูเอง
+    else if (Date.now() >= claim.until) return settle("no");
+    else { $("how").querySelector("b").textContent = Math.ceil((claim.until - Date.now()) / 1000); return; }
+    render();
+  }
+}, 250);
+setInterval(() => {
+  if (!linked()) return;
+  if (tkOn) s.tkAt = Date.now();
+  save();
+  const now = s.entries.filter((e) => !here(e)).map((e) => e.no).join();
+  if (now !== quietKey) { quietKey = now; if (!busy) render(); }
+}, 2000);
 
 function pick(n) {
   // ตัดเศษทิ้ง ทุกชื่อจึงมีโอกาสเท่ากันจริง
@@ -233,35 +275,38 @@ function render() {
   requestAnimationFrame(() => { drawQueued = false; paint(); });
 }
 function paint() {
-  const n = s.entries.length;
+  const n = s.entries.length, ready = live(), m = ready.length;
   $("title").textContent = s.title || "สุ่มแจกของ";
   const how = $("how");
   how.replaceChildren();
   const b = document.createElement("b");
-  if (current) { how.append("ยินดีด้วย"); }
-  else if (busy) { how.append(`กำลังสุ่มจาก ${(n + 1).toLocaleString()} ชื่อ`); }
+  if (current && claim?.state === "wait") { b.textContent = Math.max(0, Math.ceil((claim.until - Date.now()) / 1000)); how.append("พิมพ์อะไรก็ได้ในแชตภายใน ", b, " วินาที"); }
+  else if (current) { how.append({ yes: "ยืนยันแล้ว อยู่ในไลฟ์จริง ยินดีด้วย", no: "หมดเวลา ไม่มีคำตอบ" }[claim?.state] ?? "ยินดีด้วย"); }
+  else if (busy) { how.append(`กำลังสุ่มจาก ${(m + 1).toLocaleString()} ชื่อ`); }
   else if (!s.open) { how.append(`ปิดรับชื่อแล้ว มี ${n.toLocaleString()} ชื่อ`); }
   else {
-    if (tkOn) {
+    if (linked()) {
       if (s.word) { b.textContent = s.word; how.append("คอมเมนต์คำว่า ", b, " เพื่อลงชื่อ"); }
       else how.append("คอมเมนต์อะไรก็ได้เพื่อลงชื่อ");
     } else if (online) { b.textContent = location.host; how.append("ลงชื่อที่ ", b); }
-    if (n) { if (how.childNodes.length) how.append(document.createElement("br")); how.append(`ลงชื่อแล้ว ${n.toLocaleString()} คน`); }
+    if (n) { if (how.childNodes.length) how.append(document.createElement("br")); how.append(m < n ? `ได้ลุ้น ${m.toLocaleString()} คน พักอยู่ ${(n - m).toLocaleString()} คน` : `ลงชื่อแล้ว ${n.toLocaleString()} คน`); }
     else if (!how.childNodes.length) how.append("ยังไม่มีชื่อ เพิ่มชื่อจากเมนูก่อน");
   }
-  if (!busy && !current && scene) scene.idle(s.entries);
+  if (!busy && !current && scene) scene.idle(ready);
   else if (!busy && !current) {
     $("strip").style.transform = "";
-    $("strip").replaceChildren(...s.entries.slice(-6).reverse().map(ticket));
+    $("strip").replaceChildren(...ready.slice(-6).reverse().map(ticket));
   }
   $("stage").classList.toggle("won", !!current);
   $("stage").classList.toggle("spin", busy);
   $("view").hidden = !!current;
   $("mark").hidden = !busy;
   $("winner").hidden = !current;
-  $("again").hidden = !current || !n;
-  $("go").disabled = busy || (!n && !current);
-  $("go").textContent = busy ? "กำลังสุ่ม" : current ? "เก็บผลนี้ ไปต่อ" : "สุ่มชื่อ";
+  const st = current ? claim?.state : "";
+  $("again").hidden = !current || st === "yes" || (st !== "no" && !m);
+  $("again").textContent = st === "no" ? "ให้รางวัลคนนี้อยู่ดี" : st === "wait" ? "ไม่รอแล้ว สุ่มใหม่" : "ไม่อยู่ในไลฟ์ สุ่มแทน";
+  $("go").disabled = busy || (!m && !current);
+  $("go").textContent = busy ? "กำลังสุ่ม" : st === "wait" ? "เห็นแล้วว่าอยู่ ยืนยันเลย" : st === "no" ? (m ? "สุ่มคนใหม่" : "ปิดผลนี้") : current ? "เก็บผลนี้ ไปต่อ" : "สุ่มชื่อ";
 
   $("open").classList.toggle("off", !s.open);
   $("open").textContent = s.open ? "ปิดรับชื่อ" : "เปิดรับชื่อ";
@@ -269,7 +314,7 @@ function paint() {
   $("mute").textContent = s.muted ? "เปิดเสียง" : "ปิดเสียง";
   $("mute").setAttribute("aria-pressed", s.muted);
 
-  $("poolHead").textContent = `รายชื่อ ${n.toLocaleString()} ชื่อ`;
+  $("poolHead").textContent = `รายชื่อ ${n.toLocaleString()} ชื่อ` + (m < n ? ` ได้ลุ้น ${m.toLocaleString()}` : "");
   const q = $("find").value.trim().toLowerCase();
   const hits = q ? s.entries.filter((e) => e.key.includes(q) || e.name.toLowerCase().includes(q)) : s.entries;
   $("pool").replaceChildren(...hits.slice(-SHOWN).reverse().map((e) => {
@@ -278,7 +323,9 @@ function paint() {
     sp.textContent = `${e.no}. ${e.name} ${e.id}`;
     x.textContent = "×"; x.setAttribute("aria-label", "ลบ " + e.name); x.disabled = busy;
     x.addEventListener("click", () => { s.entries = s.entries.filter((o) => o !== e); keys.delete(e.key); save(); render(); });
-    li.append(sp, x);
+    li.append(sp);
+    if (!here(e)) { li.classList.add("quiet"); const sm = document.createElement("small"); sm.textContent = "พักอยู่"; li.append(sm); }
+    li.append(x);
     return li;
   }));
   $("poolMore").textContent = hits.length > SHOWN ? `แสดง ${SHOWN} ชื่อล่าสุดจาก ${hits.length.toLocaleString()} ชื่อ ใช้ช่องค้นหาเพื่อดูชื่ออื่น` : "";
@@ -287,7 +334,8 @@ function paint() {
     const li = document.createElement("li"), sp = document.createElement("span");
     sp.textContent = `${w.name} ${w.id}`;
     li.append(sp);
-    if (w.absent) { const sm = document.createElement("small"); sm.textContent = "ไม่อยู่"; li.append(sm); }
+    const tag = w.absent ? "ไม่อยู่" : { yes: "ยืนยันแล้ว", wait: "รอยืนยัน" }[w.claim];
+    if (tag) { const sm = document.createElement("small"); sm.textContent = tag; li.append(sm); }
     return li;
   }));
   $("winsNone").hidden = shownWins.length > 0;
@@ -306,20 +354,23 @@ function tone(freq, at, len, vol) {
 
 /* ---------- สุ่ม ---------- */
 async function draw() {
-  if (busy || !s.entries.length) return;
+  const ready = live();
+  if (busy || !ready.length) return;
   try { audio ??= new AudioContext(); audio.resume(); } catch {}
-  current = null;
-  const [won] = s.entries.splice(pick(s.entries.length), 1);
+  current = claim = null;
+  const won = ready.splice(pick(ready.length), 1)[0];
+  s.entries.splice(s.entries.indexOf(won), 1);
   s.wins.push(won); // บันทึกก่อนหมุน ปิดหน้ากลางคันผลก็ไม่หาย
   busy = true;
   save(); paint();
 
-  const pool = [...s.entries, won];
+  const pool = [...ready, won];
   if (scene) await scene.run(won, pool, calm ? 600 : 7000, () => tone(520, 0, .05, .12));
   else await reel(won, pool);
   await new Promise((r) => setTimeout(r, calm ? 100 : 500));
   await scene?.reveal?.(won, tone); // บางฉากมีช่วงลุ้นก่อนบอกผล
   busy = false; current = won;
+  if (won.id && s.claim && linked()) { claim = { state: "wait", until: Date.now() + s.claim * 1000 }; won.claim = "wait"; save(); demoAnswer(won); }
   $("winner").replaceChildren(ticket(won));
   paint();
   if (scene) scene.win(won); else fitWinner();
@@ -369,30 +420,46 @@ function confetti() {
   }
 }
 $("go").addEventListener("click", () => {
-  if (current) { current = null; render(); } else draw();
+  if (claim?.state === "wait") settle("yes");
+  else if (claim?.state === "no" && live().length) draw();
+  else if (current) { current = claim = null; render(); }
+  else draw();
 });
-$("again").addEventListener("click", () => { if (current) current.absent = true; draw(); });
+$("again").addEventListener("click", () => {
+  if (!current) return;
+  if (claim?.state === "no") return settle("yes");
+  current.absent = true; draw();
+});
 
 /* ---------- คอมเมนต์ TikTok ผ่าน TikFinity ---------- */
-let tkSocket = null, tkOn = false, tkWanted = false, tkRetry;
+let tkSocket = null, tkWanted = false, tkRetry;
 function tkConnect() {
   $("tkMsg").textContent = "กำลังเชื่อมต่อ";
   let socket;
   try { socket = new WebSocket(TIKFINITY); } catch { return tkLost(); }
   tkSocket = socket;
-  socket.addEventListener("open", () => { tkOn = true; $("tkMsg").textContent = "เชื่อมแล้ว รอคอมเมนต์"; render(); });
+  socket.addEventListener("open", () => {
+    const gap = Date.now() - s.tkAt;
+    if (gap < 300000) s.entries.forEach((e) => { if (e.seen) e.seen = Math.min(Date.now(), e.seen + gap); }); // หลุดแป๊บเดียว ไม่นับเวลาช่วงที่มองไม่เห็นแชต
+    tkOn = true; s.tkAt = Date.now(); $("tkMsg").textContent = "เชื่อมแล้ว รอคอมเมนต์"; render(); });
   socket.addEventListener("message", (m) => {
     let msg;
     try { msg = JSON.parse(m.data); } catch { return; }
-    if (msg?.event !== "chat" || !msg.data) return;
-    const { nickname, uniqueId, comment } = msg.data;
-    if (!uniqueId || !s.open) return;
-    if (s.word && !String(comment ?? "").toLowerCase().includes(s.word.toLowerCase())) return;
-    if (addName(nickname, uniqueId)) { $("tkMsg").textContent = "เชื่อมแล้ว ชื่อล่าสุด " + clean(nickname || uniqueId); save(); render(); }
+    if (tkSocket === socket) onLive(msg);
   });
   socket.addEventListener("close", () => { if (tkSocket === socket) tkLost(); });
 }
+// ทุกอย่างที่คนดูทำในไลฟ์นับว่ายังอยู่ แต่ลงชื่อได้ด้วยคอมเมนต์เท่านั้น
+function onLive(msg) {
+  const { nickname, uniqueId, comment } = msg?.data ?? {};
+  if (!uniqueId) return;
+  touch(keyOf(uniqueId));
+  if (msg.event !== "chat" || !s.open) return;
+  if (s.word && !String(comment ?? "").toLowerCase().includes(s.word.toLowerCase())) return;
+  if (addName(nickname, uniqueId)) { $("tkMsg").textContent = (demo ? "ไลฟ์จำลอง" : "เชื่อมแล้ว") + " ชื่อล่าสุด " + clean(nickname || uniqueId); save(); render(); }
+}
 function tkLost() {
+  if (tkOn) s.tkAt = Date.now();
   tkOn = false; tkSocket = null;
   if (tkWanted) {
     $("tkMsg").textContent = "ยังไม่พบ TikFinity บนเครื่องนี้ เปิดโปรแกรมแล้วรอสักครู่ จะลองต่อให้เอง";
@@ -401,13 +468,58 @@ function tkLost() {
   render();
 }
 $("tk").addEventListener("click", () => {
+  if (demo && busy) return;
+  if (demo) demoStop();
   tkWanted = !tkWanted;
   $("tk").classList.toggle("off", tkWanted);
   $("tk").textContent = tkWanted ? "หยุดดึงชื่อ" : "เชื่อมต่อ";
   clearTimeout(tkRetry);
   if (tkWanted) tkConnect();
-  else { const old = tkSocket; tkSocket = null; tkOn = false; old?.close(); $("tkMsg").textContent = ""; render(); }
+  else { const old = tkSocket; if (tkOn) s.tkAt = Date.now(); tkSocket = null; tkOn = false; old?.close(); $("tkMsg").textContent = ""; render(); }
 });
+
+/* ---------- ไลฟ์จำลอง: ลองทุกขั้นได้โดยไม่ต้องไลฟ์จริง ---------- */
+const CROWD = ["น้องมายด์ขายของ", "ต้น เชียงใหม่", "พี่เอกสายปั่น", "ฝนตกที่ลำปาง", "GamerBoy99", "แม่บ้านสายไลฟ์", "กาแฟดำไม่หวาน", "บอสคุง", "หมูกรอบ", "Nongploy", "ข้าวซอยไก่", "เจ๊หมวยตลาดเช้า", "มะม่วงเบา", "ป๊อปอาย", "ช่างต้อม", "ลุงดำพาเที่ยว", "ใบเตย", "Kitty_1998", "ไข่ดาวไม่สุก", "ส้มโอหวาน"];
+const demoSay = (i, event = "chat") => onLive({ event, data: { uniqueId: "demo" + i, nickname: CROWD[i], comment: s.word || "มาแล้ว" } });
+let demoDraws = 0;
+function demoStop() {
+  clearInterval(demo); demo = null;
+  const gone = (e) => { if (e.demo) keys.delete(e.key); return !e.demo; };
+  s.entries = s.entries.filter(gone); s.wins = s.wins.filter(gone);
+  if (current?.demo) current = claim = null;
+  $("demo").textContent = "ลองไลฟ์จำลอง"; $("demo").classList.remove("off"); $("tkMsg").textContent = "";
+  save(); render();
+}
+function demoAnswer(won) { // คนแรกไม่ตอบ คนถัดไปตอบ จะได้เห็นครบทั้งสองแบบ
+  if (demo && won.demo && demoDraws++ % 2) setTimeout(() => { if (demo) demoSay(+won.key.slice(4)); }, 5000);
+}
+$("demo").addEventListener("click", () => {
+  if (busy) return;
+  if (demo) return demoStop();
+  if (tkWanted) $("tk").click();
+  let i = 0;
+  demoDraws = 0;
+  demo = setInterval(() => {
+    if (i < CROWD.length) {
+      demoSay(i);
+      const e = s.entries.find((o) => o.key === "demo" + i);
+      if (e && i % 4 === 3) e.seen = Date.now() - 3600000; // บางคนลงชื่อแล้วหายไป
+      i++; render();
+    } else {
+      const k = Math.floor(Math.random() * CROWD.length);
+      if (current?.key === "demo" + k) return; // ผู้ชนะตอบตาม demoAnswer เท่านั้น
+      if (k % 4 !== 3) demoSay(k, "like");
+      else if (Math.random() < .03) demoSay(k); // นานๆ ทีมีคนกลับมา
+    }
+  }, 350);
+  $("demo").textContent = "หยุดไลฟ์จำลอง"; $("demo").classList.add("off");
+  $("tkMsg").textContent = "ไลฟ์จำลองเริ่มแล้ว ผู้ชนะคนแรกจะไม่ตอบ คนถัดไปจะตอบ";
+  render();
+});
+for (const id of ["idle", "claim"]) {
+  $(id).value = s[id];
+  $(id).addEventListener("change", () => { s[id] = +$(id).value; save(); render(); });
+}
 $("word").addEventListener("input", () => { s.word = clean($("word").value); save(); render(); });
 
 /* ---------- ลิงก์ลงชื่อ (มีเมื่อเปิดจากเว็บที่ขึ้นโฮสต์แล้ว) ---------- */
@@ -491,8 +603,7 @@ $("add").addEventListener("click", () => {
   $("paste").value = ""; save(); render();
 });
 $("sample").addEventListener("click", () => {
-  const names = ["น้องมายด์ขายของ", "ต้น เชียงใหม่", "พี่เอกสายปั่น", "ฝนตกที่ลำปาง", "GamerBoy99", "แม่บ้านสายไลฟ์", "กาแฟดำไม่หวาน", "บอสคุง", "หมูกรอบ", "Nongploy", "ข้าวซอยไก่", "เจ๊หมวยตลาดเช้า", "มะม่วงเบา", "ป๊อปอาย", "ช่างต้อม", "ลุงดำพาเที่ยว", "ใบเตย", "Kitty_1998", "ไข่ดาวไม่สุก", "ส้มโอหวาน"];
-  const added = names.filter((n) => addName(n)).length;
+  const added = CROWD.filter((n) => addName(n)).length;
   $("addMsg").textContent = `เพิ่มชื่อตัวอย่าง ${added} ชื่อ`; save(); render();
 });
 async function copy(btn, text) {
@@ -519,10 +630,11 @@ $("reset").addEventListener("click", async () => {
     catch { polling = false; btn.textContent = "ล้างไม่สำเร็จ เช็กเน็ตแล้วกดใหม่"; return; }
     polling = false;
   }
-  s.entries = []; s.wins = []; s.next = 1; keys = new Set(); current = null; save(); render();
+  if (demo) demoStop();
+  s.entries = []; s.wins = []; s.next = 1; keys = new Set(); current = claim = null; save(); render();
 });
 window.stage3d = scene;
-if (PREVIEW) $("tkNote").textContent = "ส่วนนี้ใช้ได้เมื่อเปิดไฟล์จริงบนคอม หน้าตัวอย่างนี้เชื่อมต่อไม่ได้";
+if (PREVIEW) $("tkNote").textContent = "ส่วนนี้ใช้ได้เมื่อเปิดไฟล์จริงบนคอม หน้าตัวอย่างนี้เชื่อมต่อไม่ได้ แต่กดลองไลฟ์จำลองได้";
 $("tk").disabled = PREVIEW;
 paint();
 boot();
