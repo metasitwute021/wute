@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สุ่มชื่อแจกของ</title>
+<meta name="claude:search" content="Giveaway name picker for live streamers, in Thai. Names arrive from TikTok live comments, a sign-up link or a pasted list, then a reel of yellow raffle tickets spins on a blue stage and stops on the winner. Also known as a random name picker, raffle or lucky draw.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=Mitr:wght@500;600&display=swap">
+<style>
+:root{--blue:#1d2fd1;--deep:#1523a3;--ink:#0b1145;--yellow:#ffd60a;--pink:#ff6fa3;--line:#c9cdea;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Anuphan,"Noto Sans Thai",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100svh}
+.app.solo{grid-template-columns:minmax(0,1fr)}
+.app.solo .panel{display:none}
+
+/* เวที: ครึ่งล่างของไลฟ์ TikTok มีแชตบัง ของสำคัญจึงอยู่ครึ่งบน */
+.stage{container-type:size;position:relative;overflow:hidden;background:var(--blue);color:#fff;transition:background .25s}
+.stage.won{background:var(--pink);color:var(--ink)}
+.in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:5cqh 5cqw 3cqh;text-align:center}
+.stage h1{font:600 clamp(24px,min(9cqw,5.4cqh),64px)/1.3 Mitr,"Noto Sans Thai",sans-serif;margin:0;overflow-wrap:anywhere}
+.how{margin:.6cqh 0 0;font-size:clamp(17px,min(5cqw,3cqh),34px);line-height:1.4;overflow-wrap:anywhere}
+.how b{font-weight:600}
+.view{position:relative;width:min(100%,90cqh);height:47cqh;margin-top:2.5cqh;overflow:hidden;flex:none}
+.strip{position:absolute;inset:0 0 auto;will-change:transform}
+.ticket{--h:min(13cqh,30cqw);--n:calc(var(--h)*.12);height:var(--h);margin-bottom:calc(var(--h)*.12);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--yellow);color:var(--ink);padding:0 calc(var(--n)*2.2);-webkit-mask:radial-gradient(circle var(--n) at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--n) at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.ticket .who{text-align:left;overflow:hidden}
+.ticket .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 calc(var(--h)*.36)/1.5 Mitr,"Noto Sans Thai",sans-serif}
+.ticket .id{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--h)*.18);line-height:1.3}
+.ticket .no{border-left:2px dashed var(--ink);padding-left:calc(var(--h)*.18);margin-left:calc(var(--h)*.12);font:500 calc(var(--h)*.24)/1.6 Mitr,sans-serif;font-variant-numeric:tabular-nums}
+.spin .view{-webkit-mask:linear-gradient(#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(#0000,#000 22%,#000 78%,#0000)}
+.spin .ticket{background:#fff}
+.mark{position:absolute;inset:auto 0;top:50%;height:calc(min(13cqh,30cqw)*1.16);transform:translateY(-50%);border:max(4px,.8cqh) solid var(--pink);border-radius:10px;pointer-events:none}
+.winner{width:min(100%,90cqh);margin-top:4cqh}
+.winner .ticket{--h:min(26cqh,44cqw)}
+.winner .nm{font-size:calc(var(--h)*.3);white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.winner .id{font-size:calc(var(--h)*.13)}
+.winner .no{font-size:calc(var(--h)*.17)}
+.act{margin-top:auto;width:min(100%,520px);display:grid;gap:10px}
+.go{height:64px;border:0;border-radius:10px;background:var(--yellow);color:var(--ink);font:600 26px Mitr,"Noto Sans Thai",sans-serif}
+.go:disabled{background:var(--deep);color:#cfd4ff;cursor:default}
+.won .go{background:var(--ink);color:#fff}
+.again{height:48px;border:2px solid var(--ink);border-radius:10px;background:none;font-weight:600}
+.bit{position:absolute;top:-4%;width:12px;height:20px;pointer-events:none}
+.tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;z-index:2}
+.tools button{height:44px;padding:0 12px;border:0;border-radius:8px;background:var(--deep);color:#fff;font-size:14px}
+.won .tools button{background:var(--ink)}
+
+.panel{overflow-y:auto;padding:20px}
+.panel section{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.panel section:last-child{border:0}
+h2{font:600 19px/1.4 Mitr,"Noto Sans Thai",sans-serif;margin:0 0 8px}
+.panel label{display:block;font-weight:600;margin-top:10px}
+.panel p{margin:6px 0}
+.note{font-size:14px;color:#3f467c}
+.field{width:100%;min-height:46px;padding:8px 12px;border:1.5px solid #7c83bd;border-radius:8px;background:#fff;font-size:16px}
+textarea.field{height:96px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;font-weight:600}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.status{font-weight:600}
+.list{list-style:none;margin:10px 0 0;padding:0;max-height:300px;overflow-y:auto}
+.list li{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--line)}
+.list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list small{color:#3f467c}
+.list button{width:44px;height:44px;border:0;background:none;font-size:22px}
+.credit{font-size:14px}
+@media(max-width:860px){
+  .app{display:block;height:auto}
+  .stage{height:100svh}
+  .in{padding-top:62px}
+  .panel{overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <main class="stage" id="stage">
+    <div class="tools">
+      <button id="mute" aria-pressed="false">ปิดเสียง</button>
+      <button id="solo">ซ่อนเมนู</button>
+    </div>
+    <div class="in">
+      <h1 id="title"></h1>
+      <p class="how" id="how"></p>
+      <div class="view" id="view"><div class="strip" id="strip"></div><div class="mark" id="mark" hidden></div></div>
+      <div class="winner" id="winner" aria-live="assertive" hidden></div>
+      <div class="act">
+        <button class="go" id="go">สุ่มชื่อ</button>
+        <button class="again" id="again" hidden>ไม่อยู่ในไลฟ์ สุ่มแทน</button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel">
+    <section id="secLogin" hidden>
+      <h2 id="loginHead">เข้าหน้าสตรีมเมอร์</h2>
+      <p class="note" id="loginNote"></p>
+      <form id="login">
+        <label for="pass">รหัส</label>
+        <input class="field" id="pass" type="password" minlength="8" autocomplete="current-password" required>
+        <div class="row"><button class="btn main">เข้าใช้งาน</button></div>
+        <p class="status" id="loginMsg" role="alert"></p>
+      </form>
+    </section>
+
+    <section>
+      <label for="prize" style="margin-top:0">หัวข้อที่โชว์บนไลฟ์</label>
+      <input class="field" id="prize" maxlength="40" placeholder="สุ่มแจกของ">
+      <div class="row"><button class="btn" id="open"></button></div>
+      <p class="note" id="openNote"></p>
+    </section>
+
+    <section>
+      <h2>ดึงชื่อจากคอมเมนต์ TikTok</h2>
+      <p class="note" id="tkNote">ใช้บนคอม เปิดโปรแกรม TikFinity แล้วเชื่อมกับไลฟ์ของคุณก่อน จากนั้นกดเชื่อมต่อ</p>
+      <label for="word">นับเฉพาะคอมเมนต์ที่มีคำว่า</label>
+      <input class="field" id="word" maxlength="30" placeholder="เว้นว่างไว้ = ทุกคนที่คอมเมนต์">
+      <div class="row"><button class="btn main" id="tk">เชื่อมต่อ</button></div>
+      <p class="status" id="tkMsg" role="status"></p>
+    </section>
+
+    <section id="secLink" hidden>
+      <h2>ลิงก์ให้คนดูลงชื่อ</h2>
+      <p class="status" id="link"></p>
+      <p class="note">ใส่ในไบโอ TikTok หรือให้คนดูพิมพ์ตามที่เห็นบนจอ ชื่อจะเข้ามาเอง</p>
+      <div class="row"><button class="btn" id="copyLink">คัดลอกลิงก์</button></div>
+    </section>
+
+    <section>
+      <h2>ใส่ชื่อเอง</h2>
+      <label for="paste">วางทีเดียวได้หลายชื่อ บรรทัดละชื่อ</label>
+      <textarea class="field" id="paste"></textarea>
+      <div class="row"><button class="btn" id="add">เพิ่มชื่อ</button><button class="btn" id="sample">ลองด้วยชื่อตัวอย่าง</button></div>
+      <p class="status" id="addMsg" role="status"></p>
+    </section>
+
+    <section>
+      <h2 id="poolHead"></h2>
+      <input class="field" id="find" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ">
+      <ul class="list" id="pool"></ul>
+      <p class="note" id="poolMore"></p>
+    </section>
+
+    <section>
+      <h2>ผู้ได้รางวัล</h2>
+      <ul class="list" id="wins"></ul>
+      <div class="row"><button class="btn" id="copyWins">คัดลอกรายชื่อ</button></div>
+    </section>
+
+    <section>
+      <button class="btn" id="reset">เริ่มรอบใหม่ ล้างชื่อทั้งหมด</button>
+    </section>
+  </aside>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const PREVIEW = !!document.querySelector('meta[name="preview"]');
+const TIKFINITY = "ws://localhost:21213/";
+const SHOWN = 200;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- ข้อมูล ---------- */
+// entries: {key, name, id, no}  key กันชื่อซ้ำ, id คือ @ชื่อผู้ใช้ (ถ้ามี)
+const blank = { title: "", word: "", open: true, muted: false, entries: [], wins: [], next: 1, round: 0, after: 0 };
+let s = { ...blank };
+try { s = { ...blank, ...JSON.parse(localStorage.giveaway ?? "{}") }; } catch {}
+let keys = new Set([...s.entries, ...s.wins].map((e) => e.key));
+let busy = false, current = null, online = false, pass = "";
+try { pass = localStorage.hostPass ?? ""; } catch {}
+
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.giveaway = JSON.stringify(s); } catch {} }, 200);
+}
+addEventListener("pagehide", () => { try { localStorage.giveaway = JSON.stringify(s); } catch {} });
+
+const clean = (raw) => [...String(raw ?? "").normalize("NFC").replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, 40).join("").trim();
+const keyOf = (name) => clean(name).replace(/^@+/, "").trim().toLowerCase();
+
+function addName(rawName, rawId) {
+  const name = clean(rawName) || clean(rawId);
+  const key = keyOf(rawId || rawName);
+  if (!key || keys.has(key)) return false;
+  keys.add(key);
+  s.entries.push({ key, name, id: rawId ? "@" + key : "", no: s.next++ });
+  return true;
+}
+
+function pick(n) {
+  // ตัดเศษทิ้ง ทุกชื่อจึงมีโอกาสเท่ากันจริง
+  const limit = Math.floor(2 ** 32 / n) * n, box = new Uint32Array(1);
+  do crypto.getRandomValues(box); while (box[0] >= limit);
+  return box[0] % n;
+}
+
+/* ---------- แสดงผล ---------- */
+function ticket(e) {
+  const t = document.createElement("div");
+  t.className = "ticket";
+  const who = document.createElement("div"), nm = document.createElement("span"), no = document.createElement("span");
+  who.className = "who"; nm.className = "nm"; no.className = "no";
+  nm.textContent = e.name; no.textContent = e.no;
+  who.append(nm);
+  if (e.id) { const id = document.createElement("span"); id.className = "id"; id.textContent = e.id; who.append(id); }
+  t.append(who, no);
+  return t;
+}
+
+let drawQueued = false;
+function render() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; paint(); });
+}
+function paint() {
+  const n = s.entries.length;
+  $("title").textContent = s.title || "สุ่มแจกของ";
+  const how = $("how");
+  how.replaceChildren();
+  const b = document.createElement("b");
+  if (current) { how.append("ยินดีด้วย"); }
+  else if (busy) { how.append(`กำลังสุ่มจาก ${(n + 1).toLocaleString()} ชื่อ`); }
+  else if (!s.open) { how.append(`ปิดรับชื่อแล้ว มี ${n.toLocaleString()} ชื่อ`); }
+  else {
+    if (tkOn) {
+      if (s.word) { b.textContent = s.word; how.append("คอมเมนต์คำว่า ", b, " เพื่อลงชื่อ"); }
+      else how.append("คอมเมนต์อะไรก็ได้เพื่อลงชื่อ");
+    } else if (online) { b.textContent = location.host; how.append("ลงชื่อที่ ", b); }
+    if (n) { if (how.childNodes.length) how.append(document.createElement("br")); how.append(`ลงชื่อแล้ว ${n.toLocaleString()} คน`); }
+    else if (!how.childNodes.length) how.append("ยังไม่มีชื่อ เพิ่มชื่อจากเมนูก่อน");
+  }
+  if (!busy && !current) {
+    $("strip").style.transform = "";
+    $("strip").replaceChildren(...s.entries.slice(-6).reverse().map(ticket));
+  }
+  $("stage").classList.toggle("won", !!current);
+  $("stage").classList.toggle("spin", busy);
+  $("view").hidden = !!current;
+  $("mark").hidden = !busy;
+  $("winner").hidden = !current;
+  $("again").hidden = !current || !n;
+  $("go").disabled = busy || (!n && !current);
+  $("go").textContent = busy ? "กำลังสุ่ม" : current ? "เก็บผลนี้ ไปต่อ" : "สุ่มชื่อ";
+
+  $("open").textContent = s.open ? "ปิดรับชื่อ" : "เปิดรับชื่อ";
+  $("openNote").textContent = s.open ? "ตอนนี้เปิดรับชื่ออยู่" : "ปิดรับชื่ออยู่ ชื่อใหม่จะไม่เข้ามา";
+  $("mute").textContent = s.muted ? "เปิดเสียง" : "ปิดเสียง";
+  $("mute").setAttribute("aria-pressed", s.muted);
+
+  $("poolHead").textContent = `รายชื่อ ${n.toLocaleString()} ชื่อ`;
+  const q = $("find").value.trim().toLowerCase();
+  const hits = q ? s.entries.filter((e) => e.key.includes(q) || e.name.toLowerCase().includes(q)) : s.entries;
+  $("pool").replaceChildren(...hits.slice(-SHOWN).reverse().map((e) => {
+    const li = document.createElement("li"), sp = document.createElement("span"), x = document.createElement("button");
+    sp.textContent = `${e.no}. ${e.name} ${e.id}`;
+    x.textContent = "×"; x.setAttribute("aria-label", "ลบ " + e.name); x.disabled = busy;
+    x.addEventListener("click", () => { s.entries = s.entries.filter((o) => o !== e); keys.delete(e.key); save(); render(); });
+    li.append(sp, x);
+    return li;
+  }));
+  $("poolMore").textContent = hits.length > SHOWN ? `แสดง ${SHOWN} ชื่อล่าสุดจาก ${hits.length.toLocaleString()} ชื่อ ใช้ช่องค้นหาเพื่อดูชื่ออื่น` : "";
+  const shownWins = s.wins.filter((w) => !(busy && w === s.wins.at(-1)));
+  $("wins").replaceChildren(...shownWins.map((w) => {
+    const li = document.createElement("li"), sp = document.createElement("span");
+    sp.textContent = `${w.name} ${w.id}`;
+    li.append(sp);
+    if (w.absent) { const sm = document.createElement("small"); sm.textContent = "ไม่อยู่"; li.append(sm); }
+    return li;
+  }));
+  $("copyWins").disabled = !shownWins.some((w) => !w.absent);
+}
+
+/* ---------- เสียง ---------- */
+let audio;
+function tone(freq, at, len, vol) {
+  if (s.muted || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+  o.type = "triangle"; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+
+/* ---------- สุ่ม ---------- */
+async function draw() {
+  if (busy || !s.entries.length) return;
+  try { audio ??= new AudioContext(); audio.resume(); } catch {}
+  current = null;
+  const [won] = s.entries.splice(pick(s.entries.length), 1);
+  s.wins.push(won); // บันทึกก่อนหมุน ปิดหน้ากลางคันผลก็ไม่หาย
+  busy = true;
+  save(); paint();
+
+  const pool = [...s.entries, won], total = 48, at = total - 4;
+  const cards = Array.from({ length: total }, (_, i) => ticket(i === at ? won : pool[Math.floor(Math.random() * pool.length)]));
+  const strip = $("strip");
+  strip.replaceChildren(...cards);
+  const step = cards[1].offsetTop - cards[0].offsetTop, h = cards[0].offsetHeight, mid = ($("view").clientHeight - h) / 2;
+  const from = mid - step, to = mid - at * step, ms = calm ? 600 : 6000;
+  await new Promise((done) => {
+    let t0, last = -1;
+    const frame = (now) => {
+      t0 ??= now;
+      const p = Math.min(1, (now - t0) / ms), y = from + (to - from) * (1 - (1 - p) ** 4);
+      strip.style.transform = `translateY(${y}px)`;
+      const slot = Math.round((mid - y) / step);
+      if (slot !== last) { last = slot; tone(520, 0, .05, .12); }
+      p < 1 ? requestAnimationFrame(frame) : done();
+    };
+    requestAnimationFrame(frame);
+  });
+  await new Promise((r) => setTimeout(r, calm ? 100 : 500));
+  busy = false; current = won;
+  $("winner").replaceChildren(ticket(won));
+  paint();
+  fitWinner();
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .5, .2));
+  if (!calm) confetti();
+}
+// ย่อชื่อยาวให้อยู่บรรทัดเดียวก่อน ถ้ายังไม่พอค่อยขึ้นบรรทัดใหม่
+function fitWinner() {
+  const nm = $("winner").querySelector(".nm");
+  nm.style.whiteSpace = "nowrap";
+  for (let k = .3; k >= .17; k -= .01) {
+    nm.style.fontSize = `calc(var(--h)*${k})`;
+    if (nm.scrollWidth <= nm.clientWidth) return;
+  }
+  nm.style.whiteSpace = "";
+}
+function confetti() {
+  const stage = $("stage"), h = stage.clientHeight * 1.1;
+  for (let i = 0; i < 60; i++) {
+    const b = document.createElement("i");
+    b.className = "bit";
+    b.style.left = Math.random() * 100 + "%";
+    b.style.background = ["#ffd60a", "#fff", "#1d2fd1"][i % 3];
+    stage.append(b);
+    b.animate([{ transform: "none" }, { transform: `translate(${Math.random() * 120 - 60}px,${h}px) rotate(${Math.random() * 1080}deg)` }],
+      { duration: 1800 + Math.random() * 1800, delay: Math.random() * 400, easing: "ease-in", fill: "both" }).onfinish = () => b.remove();
+  }
+}
+$("go").addEventListener("click", () => {
+  if (current) { current = null; render(); } else draw();
+});
+$("again").addEventListener("click", () => { if (current) current.absent = true; draw(); });
+
+/* ---------- คอมเมนต์ TikTok ผ่าน TikFinity ---------- */
+let tkSocket = null, tkOn = false, tkWanted = false, tkRetry;
+function tkConnect() {
+  $("tkMsg").textContent = "กำลังเชื่อมต่อ";
+  let socket;
+  try { socket = new WebSocket(TIKFINITY); } catch { return tkLost(); }
+  tkSocket = socket;
+  socket.addEventListener("open", () => { tkOn = true; $("tkMsg").textContent = "เชื่อมแล้ว รอคอมเมนต์"; render(); });
+  socket.addEventListener("message", (m) => {
+    let msg;
+    try { msg = JSON.parse(m.data); } catch { return; }
+    if (msg?.event !== "chat" || !msg.data) return;
+    const { nickname, uniqueId, comment } = msg.data;
+    if (!uniqueId || !s.open) return;
+    if (s.word && !String(comment ?? "").toLowerCase().includes(s.word.toLowerCase())) return;
+    if (addName(nickname, uniqueId)) { $("tkMsg").textContent = "เชื่อมแล้ว ชื่อล่าสุด " + clean(nickname || uniqueId); save(); render(); }
+  });
+  socket.addEventListener("close", () => { if (tkSocket === socket) tkLost(); });
+}
+function tkLost() {
+  tkOn = false; tkSocket = null;
+  if (tkWanted) {
+    $("tkMsg").textContent = "ยังไม่พบ TikFinity บนเครื่องนี้ เปิดโปรแกรมแล้วรอสักครู่ จะลองต่อให้เอง";
+    tkRetry = setTimeout(tkConnect, 4000);
+  }
+  render();
+}
+$("tk").addEventListener("click", () => {
+  tkWanted = !tkWanted;
+  $("tk").textContent = tkWanted ? "หยุดดึงชื่อ" : "เชื่อมต่อ";
+  clearTimeout(tkRetry);
+  if (tkWanted) tkConnect();
+  else { const old = tkSocket; tkSocket = null; tkOn = false; old?.close(); $("tkMsg").textContent = ""; render(); }
+});
+$("word").addEventListener("input", () => { s.word = clean($("word").value); save(); render(); });
+
+/* ---------- ลิงก์ลงชื่อ (มีเมื่อเปิดจากเว็บที่ขึ้นโฮสต์แล้ว) ---------- */
+async function host(action, input = {}) {
+  const res = await fetch("/api/host/" + action, {
+    method: "POST",
+    headers: { authorization: "Bearer " + encodeURIComponent(pass) },
+    body: JSON.stringify({ after: s.after, ...input }),
+  });
+  if (res.status === 401) { online = false; askLogin(true); render(); throw new Error("login"); }
+  if (!res.ok) throw new Error("server");
+  return res.json();
+}
+function merge(r) {
+  if (r.round !== s.round) { s.round = r.round; s.after = 0; }
+  let added = 0;
+  for (const e of r.entries) { s.after = Math.max(s.after, e.id); if (addName(e.name)) added++; }
+  if (added) render();
+  save();
+}
+let polling = false;
+async function poll() {
+  if (!online || polling) return;
+  polling = true;
+  try { merge(await host("entries")); } catch {}
+  polling = false;
+}
+function push(input) { if (online) host("room", input).catch(() => {}); }
+function askLogin(claimed) {
+  $("secLogin").hidden = false; $("secLink").hidden = true;
+  $("loginHead").textContent = claimed ? "เข้าหน้าสตรีมเมอร์" : "ตั้งรหัสสตรีมเมอร์";
+  $("loginNote").textContent = claimed ? "ใส่รหัสที่ตั้งไว้ เพื่อรับชื่อจากลิงก์" : "ตั้งรหัสอย่างน้อย 8 ตัว ใช้เปิดหน้านี้จากเครื่องอื่น และกันคนอื่นเข้ามาแก้รายชื่อ";
+}
+async function goOnline() {
+  online = true;
+  try {
+    const first = await host("room", { open: s.open, title: s.title });
+    merge(first);
+  } catch { online = false; return; }
+  $("secLogin").hidden = true; $("secLink").hidden = false;
+  $("link").textContent = location.host;
+  render();
+}
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const typed = $("pass").value;
+  try {
+    const res = await fetch("/api/login", { method: "POST", body: JSON.stringify({ pass: typed }) });
+    if (!res.ok) { $("loginMsg").textContent = { 401: "รหัสไม่ถูก", 429: "ใส่ผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่" }[res.status] ?? "รหัสต้องมีอย่างน้อย 8 ตัว"; return; }
+  } catch { $("loginMsg").textContent = "เน็ตหลุด ลองอีกครั้ง"; return; }
+  pass = typed; $("pass").value = ""; $("loginMsg").textContent = "";
+  try { localStorage.hostPass = pass; } catch {}
+  goOnline();
+});
+async function boot() {
+  if (PREVIEW || !location.protocol.startsWith("http")) return;
+  try {
+    const res = await fetch("/api/room");
+    if (!res.ok) return;
+    const { claimed } = await res.json();
+    if (claimed && pass) await goOnline(); else askLogin(claimed);
+  } catch {}
+}
+setInterval(poll, 2500);
+
+/* ---------- เมนู ---------- */
+$("prize").value = s.title; $("word").value = s.word;
+let titleTimer;
+$("prize").addEventListener("input", () => {
+  s.title = clean($("prize").value); save(); render();
+  clearTimeout(titleTimer); titleTimer = setTimeout(() => push({ title: s.title }), 600);
+});
+$("open").addEventListener("click", () => { s.open = !s.open; push({ open: s.open }); save(); render(); });
+$("mute").addEventListener("click", () => { s.muted = !s.muted; save(); render(); });
+$("solo").addEventListener("click", () => { $("solo").textContent = $("app").classList.toggle("solo") ? "แสดงเมนู" : "ซ่อนเมนู"; if (!busy) render(); });
+$("find").addEventListener("input", render);
+$("add").addEventListener("click", () => {
+  const lines = $("paste").value.split(/\n/).map(clean).filter(Boolean);
+  const added = lines.filter((l) => addName(l)).length;
+  $("addMsg").textContent = lines.length ? `เพิ่ม ${added} ชื่อ` + (added < lines.length ? ` ตัดชื่อซ้ำ ${lines.length - added} ชื่อ` : "") : "วางชื่อในช่องก่อน";
+  $("paste").value = ""; save(); render();
+});
+$("sample").addEventListener("click", () => {
+  const names = ["น้องมายด์ขายของ", "ต้น เชียงใหม่", "พี่เอกสายปั่น", "ฝนตกที่ลำปาง", "GamerBoy99", "แม่บ้านสายไลฟ์", "กาแฟดำไม่หวาน", "บอสคุง", "หมูกรอบ", "Nongploy", "ข้าวซอยไก่", "เจ๊หมวยตลาดเช้า", "มะม่วงเบา", "ป๊อปอาย", "ช่างต้อม", "ลุงดำพาเที่ยว", "ใบเตย", "Kitty_1998", "ไข่ดาวไม่สุก", "ส้มโอหวาน"];
+  const added = names.filter((n) => addName(n)).length;
+  $("addMsg").textContent = `เพิ่มชื่อตัวอย่าง ${added} ชื่อ`; save(); render();
+});
+async function copy(btn, text) {
+  const was = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "คัดลอกแล้ว"; } catch { btn.textContent = "คัดลอกไม่ได้"; }
+  setTimeout(() => { btn.textContent = was; }, 1500);
+}
+$("copyLink").addEventListener("click", () => copy($("copyLink"), location.origin));
+$("copyWins").addEventListener("click", () => copy($("copyWins"), s.wins.filter((w) => !w.absent).map((w) => `${w.name} ${w.id}`.trim()).join("\n")));
+let sure;
+$("reset").addEventListener("click", async () => {
+  if (busy) return;
+  const btn = $("reset");
+  if (!sure) {
+    btn.textContent = "กดอีกครั้งเพื่อล้างชื่อและผลทั้งหมด";
+    sure = setTimeout(() => { sure = null; btn.textContent = "เริ่มรอบใหม่ ล้างชื่อทั้งหมด"; }, 4000);
+    return;
+  }
+  clearTimeout(sure); sure = null; btn.textContent = "เริ่มรอบใหม่ ล้างชื่อทั้งหมด";
+  if (online) {
+    while (polling) await new Promise((r) => setTimeout(r, 50));
+    polling = true;
+    try { const r = await host("reset"); s.round = r.round; s.after = 0; }
+    catch { polling = false; btn.textContent = "ล้างไม่สำเร็จ เช็กเน็ตแล้วกดใหม่"; return; }
+    polling = false;
+  }
+  s.entries = []; s.wins = []; s.next = 1; keys = new Set(); current = null; save(); render();
+});
+if (PREVIEW) $("tkNote").textContent = "ส่วนนี้ใช้ได้เมื่อเปิดไฟล์จริงบนคอม หน้าตัวอย่างนี้เชื่อมต่อไม่ได้";
+$("tk").disabled = PREVIEW;
+paint();
+boot();
+}
+</script>
+</body>
+</html>
