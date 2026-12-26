@@ -312,6 +312,7 @@ async function draw() {
   if (scene) await scene.run(won, pool, calm ? 600 : 7000, () => tone(520, 0, .05, .12));
   else await reel(won, pool);
   await new Promise((r) => setTimeout(r, calm ? 100 : 500));
+  await scene?.reveal?.(won, tone); // บางฉากมีช่วงลุ้นก่อนบอกผล
   busy = false; current = won;
   $("winner").replaceChildren(ticket(won));
   paint();

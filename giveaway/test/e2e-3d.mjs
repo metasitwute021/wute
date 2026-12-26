@@ -1,10 +1,11 @@
-// หน้าสุ่ม 3D เปิดเป็นไฟล์เดี่ยว: node test/e2e-3d.mjs
+// หน้าสุ่ม 3D เปิดเป็นไฟล์เดี่ยว: node test/e2e-3d.mjs host3d | host-egg
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const OUT = "/tmp/shots3d";
+const FILE = process.argv[2] ?? "host3d";
+const OUT = "/tmp/shots-" + FILE;
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 async function check(tag, viewport, extra = {}) {
@@ -13,7 +14,7 @@ async function check(tag, viewport, extra = {}) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && !/ERR_|Failed to load/.test(m.text()) && errors.push(m.text()));
   const shot = (n) => page.screenshot({ path: `${OUT}/${tag}-${n}.png`, timeout: 60000 });
-  await page.goto(pathToFileURL("public/host3d.html").href);
+  await page.goto(pathToFileURL(`public/${FILE}.html`).href);
   assert.ok(await page.evaluate(() => !!window.stage3d), "3D ไม่ทำงาน");
   await shot("empty");
   await page.click("#sample");
@@ -29,11 +30,17 @@ async function check(tag, viewport, extra = {}) {
       console.log(tag, "ภาพต่อวินาทีตอนหมุน (วาดด้วย CPU ล้วน)", fps);
       await shot("spin");
     }
+    if (!i && FILE === "host-egg" && tag !== "calm") {
+      await page.waitForFunction(() => window.stage3d.hatching(), null, { timeout: 60000 });
+      await page.waitForTimeout(1200);
+      await shot("hatch");
+      assert.equal(await page.locator("#wins li").count(), 0, "ผลหลุดก่อนไข่ฟัก");
+    }
     await page.waitForFunction(() => !document.getElementById("winner").hidden, null, { timeout: 60000 });
     const [front, won] = await page.evaluate(() => [window.stage3d.front().name, document.querySelector("#winner .nm").textContent]);
     assert.equal(front, won, "ใบหน้าสุดไม่ตรงกับผล");
   }
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(900);
   await shot("won");
   assert.equal(await page.locator("#pool li").count(), 19);
   await page.click("#go");

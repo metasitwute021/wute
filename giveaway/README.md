@@ -27,6 +27,9 @@ npm run deploy
 
 ## แบบ 3D
 
-`public/host3d.html` คือหน้าสุ่มเดียวกันแต่เป็นวงล้อตั๋ว 3D เปิดเป็นไฟล์เดี่ยวได้ หรือเปิดที่ `/host3d` ถ้าขึ้นโฮสต์ เครื่องที่วาด 3D ไม่ได้จะใช้แบบ 2D ให้เอง
+หน้าสุ่มเดียวกัน เปลี่ยนแค่ฉาก เปิดเป็นไฟล์เดี่ยวได้ เครื่องที่วาด 3D ไม่ได้จะใช้แบบ 2D ให้เอง
 
-ห้ามแก้ `host3d.html` ตรงๆ ให้แก้ `public/host.html` หรือ `src/stage3d.js` แล้วรัน `npm run build:3d`
+- `public/host3d.html` วงล้อตั๋ว (ฉากอยู่ใน `src/stage3d.js`)
+- `public/host-egg.html` ฟาร์มไข่บล็อก (ฉากอยู่ใน `src/stage-egg.js`)
+
+ห้ามแก้สองไฟล์นี้ตรงๆ ให้แก้ `public/host.html`, `src/ring.js` หรือไฟล์ฉาก แล้วรัน `npm run build:3d`

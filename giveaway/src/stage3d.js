@@ -3,7 +3,7 @@ window.makeStage3d = (stage, calm) => {
   const T = window.THREE;
   const FACES = 14, W = 3.5, H = 0.8, R = 2.02, STEP = (Math.PI * 2) / FACES;
   const BLUE = "#1d2fd1", INK = "#0b1145", YELLOW = "#ffd60a", PINK = "#ff6fa3";
-  const FONT = 'Mitr,"Noto Sans Thai",sans-serif';
+  const face = (weight) => (size) => `${weight} ${size}px Mitr,"Noto Sans Thai",sans-serif`;
 
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" }); } catch { return null; }
@@ -47,25 +47,17 @@ window.makeStage3d = (stage, calm) => {
     const mesh = new T.Mesh(ticketGeometry(w, h, depth), [new T.MeshLambertMaterial({ map }), lambert("#d9a800"), lambert(YELLOW)]);
     return { mesh, canvas, map };
   }
-  function fit(c, text, weight, size, min, width) {
-    for (; size > min; size -= 2) { c.font = `${weight} ${size}px ${FONT}`; if (c.measureText(text).width <= width) break; }
-    c.font = `${weight} ${size}px ${FONT}`;
-    if (c.measureText(text).width <= width) return text;
-    const parts = [...new Intl.Segmenter("th", { granularity: "grapheme" }).segment(text)].map((x) => x.segment);
-    while (parts.length > 1 && c.measureText(parts.join("") + "…").width > width) parts.pop();
-    return parts.join("") + "…";
-  }
   function print(t, e, color) {
     const c = t.canvas.getContext("2d"), w = t.canvas.width, h = t.canvas.height;
     c.fillStyle = color; c.fillRect(0, 0, w, h);
     if (e) {
       const cut = w * 0.82;
       c.fillStyle = INK; c.textBaseline = "middle"; c.textAlign = "left";
-      const name = fit(c, e.name, 600, h * 0.46, h * (t === hero ? 0.13 : 0.24), cut - w * 0.11);
+      const name = window.fitText(c, e.name, face(600), h * 0.46, h * (t === hero ? 0.13 : 0.24), cut - w * 0.11);
       c.fillText(name, w * 0.07, h * (e.id ? 0.42 : 0.53));
-      if (e.id) { const id = fit(c, e.id, 500, h * 0.19, h * 0.14, cut - w * 0.11); c.fillText(id, w * 0.07, h * 0.78); }
+      if (e.id) { const id = window.fitText(c, e.id, face(500), h * 0.19, h * 0.14, cut - w * 0.11); c.fillText(id, w * 0.07, h * 0.78); }
       c.textAlign = "center";
-      const no = fit(c, String(e.no), 500, h * 0.3, h * 0.1, w * 0.09);
+      const no = window.fitText(c, String(e.no), face(500), h * 0.3, h * 0.1, w * 0.09);
       c.fillText(no, w * 0.881, h * 0.53);
       c.strokeStyle = INK; c.lineWidth = Math.max(3, h * 0.018); c.setLineDash([h * 0.07, h * 0.055]);
       c.beginPath(); c.moveTo(cut, h * 0.14); c.lineTo(cut, h * 0.88); c.stroke();
@@ -82,7 +74,7 @@ window.makeStage3d = (stage, calm) => {
   const faces = Array.from({ length: FACES }, () => {
     const t = makeTicket(W, H, 0.06, 896);
     drum.add(t.mesh);
-    return { ...t, k: null, e: null, pop: 0 };
+    return t;
   });
   const BULBS = 28, bulbs = new T.InstancedMesh(new T.SphereGeometry(0.075, 10, 8), new T.MeshBasicMaterial(), BULBS * 2);
   const wheel = new T.Group(), dummy = new T.Object3D(), lit = new T.Color("#fff6c8"), dim = new T.Color("#b8447a");
@@ -132,49 +124,12 @@ window.makeStage3d = (stage, calm) => {
   scene.add(bits);
 
   /* ---------- สถานะ ---------- */
-  let offset = 0, mode = "idle", list = [], known = new Set(), fresh = [], cursor = 0, plan = null, spin = null, wonAt = 0, away = 0;
-  const colorNow = () => (mode === "spin" ? "#ffffff" : YELLOW);
-  const next = () => (fresh.length ? fresh.shift() : list.length ? list[cursor++ % list.length] : null);
-  function assign(f, k) {
-    f.k = k;
-    f.e = plan ? plan(k) : next();
-    print(f, f.e, colorNow());
-  }
-  const slotOf = (i) => i + FACES * Math.round((offset - i) / FACES);
-  const front = () => faces[((Math.round(offset) % FACES) + FACES) % FACES];
-
-  function idle(entries) {
-    if (mode === "won") { hero.mesh.visible = bits.visible = false; }
-    const was = mode, gone = new Set(entries);
-    mode = "idle"; plan = null;
-    fresh = fresh.filter((e) => gone.has(e));
-    const added = entries.filter((e) => !known.has(e));
-    known = gone; list = entries;
-    const refill = was !== "idle" || faces.some((f) => (f.e && !gone.has(f.e)) || (!f.e && entries.length));
-    if (refill) {
-      cursor = Math.max(0, entries.length - FACES);
-      const near = [...faces].sort((a, b) => Math.abs(a.k - offset) - Math.abs(b.k - offset));
-      near.forEach((f) => { f.e = next(); print(f, f.e, YELLOW); });
-    } else {
-      // ชื่อใหม่เด้งขึ้นใบหน้าทันที คนดูจะได้เห็นชื่อตัวเอง
-      fresh.push(...added.slice(-20));
-      if (fresh.length) { const f = front(); f.e = fresh.pop(); f.pop = 1; print(f, f.e, YELLOW); }
-    }
-  }
-
-  function run(won, pool, ms, tick) {
-    hero.mesh.visible = bits.visible = false;
-    mode = "spin"; fresh = [];
-    const from = offset, to = Math.round(offset) + FACES * 4 + 2;
-    const others = pool.length > 1 ? pool.filter((e) => e !== won) : pool;
-    plan = (k) => (k === to ? won : others[Math.floor(Math.random() * others.length)]);
-    for (const f of faces) print(f, f.e, "#ffffff");
-    return new Promise((done) => { spin = { from, to, ms, tick, done, t0: null, last: Math.round(from) }; });
-  }
-
+  let wonAt = 0, away = 0;
+  const ring = window.makeRing(faces, (f) => print(f, f.e, ring.mode === "spin" ? "#ffffff" : YELLOW), 0.45);
+  const hide = () => { hero.mesh.visible = bits.visible = false; };
   function win(e) {
     print(hero, e, YELLOW);
-    mode = "won"; wonAt = performance.now();
+    ring.mode = "won"; wonAt = performance.now();
     hero.mesh.visible = true; bits.visible = !calm;
   }
 
@@ -199,25 +154,17 @@ window.makeStage3d = (stage, calm) => {
   let before = 0, shown = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    const { mode } = ring;
     // ตอนรอชื่อวาดแค่ 30 ภาพต่อวินาที เหลือแรงเครื่องให้โปรแกรมไลฟ์
     if (mode === "idle" && now - shown < 30) return;
     shown = now;
     const dt = Math.min(0.1, (now - before) / 1000);
     before = now;
 
-    if (mode === "spin" && spin) {
-      spin.t0 ??= now;
-      const p = clamp((now - spin.t0) / spin.ms);
-      offset = p === 1 ? spin.to : spin.from + (spin.to - spin.from) * (1 - (1 - p) ** 4);
-      const slot = Math.round(offset);
-      if (slot !== spin.last) { spin.last = slot; spin.tick(); }
-    } else if (mode === "idle" && !calm) offset += dt * 0.45;
-
-    faces.forEach((f, i) => {
-      const k = slotOf(i), a = (k - offset) * STEP;
-      if (f.k !== k) assign(f, k);
-      f.pop = Math.max(0, f.pop - dt * 2.5);
-      const r = R + Math.sin(f.pop * Math.PI) * 0.35;
+    ring.step(now, dt, calm);
+    const { offset } = ring;
+    faces.forEach((f) => {
+      const a = (f.k - offset) * STEP, r = R + Math.sin(f.pop * Math.PI) * 0.35;
       f.mesh.position.set(0, Math.sin(a) * r, Math.cos(a) * r);
       f.mesh.rotation.x = -a;
     });
@@ -255,11 +202,15 @@ window.makeStage3d = (stage, calm) => {
       }
     }
     if (w && h) renderer.render(scene, camera);
-    // จบหลังวาดภาพสุดท้ายแล้ว ใบที่หยุดจึงตรงกับผล
-    if (spin && mode === "spin" && offset === spin.to) { const d = spin.done; spin = null; d(); }
+    ring.settle();
   }
   requestAnimationFrame(frame);
-  document.fonts?.load(`600 40px Mitr`, "กA").then(() => faces.forEach((f) => print(f, f.e, colorNow()))).catch(() => {});
+  document.fonts?.load(`600 40px Mitr`, "กA").then(() => faces.forEach((f) => print(f, f.e, YELLOW))).catch(() => {});
 
-  return { idle, run, win, front: () => front().e, info: () => renderer.info.render };
+  return {
+    idle(entries) { hide(); ring.idle(entries); },
+    run(...args) { hide(); return ring.run(...args); },
+    win, front: () => ring.front().e,
+    info: () => renderer.info.render,
+  };
 };
