@@ -27,12 +27,12 @@ window.makeStage3d = (stage, calm) => {
   /* ---------- บล็อก ---------- */
   const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   // cells: Map "x,y,z" -> สี สร้างเฉพาะด้านที่มองเห็น
-  // shade: ไล่เงาจากล่างขึ้นบน ให้ชิ้นงานดูมีน้ำหนัก
-  function blocks(cells, size, shade = 0) {
+  // rough: สีแต่ละบล็อกเพี้ยนกันเล็กน้อย, shade: ไล่เงาจากล่างขึ้นบน ให้ชิ้นงานดูมีน้ำหนัก
+  function blocks(cells, size, shade = 0, rough = 0.1) {
     const pos = [], nor = [], col = [], c = new T.Color(), top = Math.max(...[...cells.keys()].map((k) => +k.split(",")[1]));
     for (const [key, color] of cells) {
       const p = key.split(",").map(Number);
-      c.set(color);
+      c.set(color).multiplyScalar(1 - rough * ((((p[0] * 31 + p[1] * 57 + p[2] * 83) % 11) + 11) % 11) / 11); // ผิวไม่เรียบสนิท
       for (const d of SIDES) {
         if (cells.has(p.map((v, i) => v + d[i]).join())) continue;
         const axis = d.findIndex((v) => v), u = (axis + 1) % 3, v = (axis + 2) % 3;
@@ -48,45 +48,60 @@ window.makeStage3d = (stage, calm) => {
     return g;
   }
   const spot = (x, y, z, n) => Math.sin(x * 1.3 + y * 0.9) + Math.sin(z * 1.4 - y * 1.1) + Math.sin(x * 0.8 - z) > n;
-  const CELL = 0.105;
-  const shells = window.ZOO.map((z) => z.egg), eggs = shells.map((c) => blocks(c, CELL, 0.4)), pets = window.ZOO.map((z) => blocks(z.pet, CELL, 0.25));
+  const CELL = 0.105, FINE = CELL / 2;
+  const shells = window.ZOO.map((z) => z.egg), eggs = shells.map((c) => blocks(c, FINE, 0.4)), pets = window.ZOO.map((z) => blocks(z.pet, CELL, 0.25));
 
   function box(cells, x0, x1, y0, y1, z0, z1, color) {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) cells.set([x, y, z].join(), color);
   }
   /* ---------- ฉาก ---------- */
   const tile = document.createElement("canvas");
-  tile.width = tile.height = 2;
+  tile.width = tile.height = 64;
   const tc = tile.getContext("2d");
-  tc.fillStyle = "#74d63a"; tc.fillRect(0, 0, 2, 2);
-  tc.fillStyle = "#67c730"; tc.fillRect(0, 0, 1, 1); tc.fillRect(1, 1, 1, 1);
+  for (let x = 0; x < 64; x++) for (let y = 0; y < 64; y++) { // ตารางหญ้าสองสี มีใบหญ้าเข้มอ่อนประปราย
+    const n = (x * 73 + y * 151 + ((x * y) % 17) * 31) % 41, dark = (x < 32) === (y < 32);
+    tc.fillStyle = n === 0 ? "#93ea57" : n === 1 || n === 2 ? "#58b528" : dark ? "#67c730" : "#74d63a";
+    tc.fillRect(x, y, 1, 1);
+  }
   const grass = new T.CanvasTexture(tile);
-  grass.colorSpace = T.SRGBColorSpace; grass.magFilter = T.NearestFilter;
+  grass.colorSpace = T.SRGBColorSpace; grass.magFilter = T.NearestFilter; grass.anisotropy = 8;
   grass.wrapS = grass.wrapT = T.RepeatWrapping; grass.repeat.set(20, 20);
   const ground = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshLambertMaterial({ map: grass }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const farm = new Map();
-  for (let x = -40; x <= 40; x++) { // กำแพงดินด้านหลัง
-    const top = 4 + Math.round(1.5 * Math.sin(x * 0.35) + Math.sin(x * 0.13) * 2);
-    for (let y = 0; y <= top; y++) farm.set([x, y, -26].join(), y === top ? "#5fbf2c" : (x + y) % 2 ? "#d98a45" : "#cf7d38");
-  }
-  for (let x = -30; x <= 30; x++) for (const y of [1, 3]) farm.set([x, y, -17].join(), "#c9793a"); // รั้ว
-  for (let x = -30; x <= 30; x += 5) box(farm, x, x, 0, 4, -17, -17, "#a85c26");
-  for (const [x, z, h] of [[-15, -21, 6], [13, -22, 8], [25, -21, 5], [-27, -22, 8]]) { // ต้นไม้
-    box(farm, x, x, 0, h, z, z, "#8a4b22");
-    box(farm, x - 2, x + 2, h, h + 2, z - 2, z + 2, "#2f9e3a"); box(farm, x - 1, x + 1, h + 3, h + 3, z - 1, z + 1, "#46b84f");
-  }
+  const S = window.SCENERY, solid = (cells, size, y = size / 2, shade = 0) => { const m = new T.Mesh(blocks(cells, size, shade), painted); m.position.y = y; scene.add(m); return m; };
+  solid(S.land(), 0.18); solid(S.near(), 0.09); solid(S.hills(), 0.55);
+  const mill = solid(S.blades(), 0.18, 3.6);
+  mill.position.x = 17 * 0.18; mill.position.z = -7.35;
+  solid(S.flags(), 0.09, 2.75).position.z = -6;
+  // น้ำตก: แผ่นลายน้ำเลื่อนลง
+  const water = document.createElement("canvas");
+  water.width = 16; water.height = 32;
+  const wc = water.getContext("2d");
+  wc.fillStyle = "#4cc3f2"; wc.fillRect(0, 0, 16, 32);
+  for (let i = 0; i < 26; i++) { wc.fillStyle = ["#b8edff", "#ffffff", "#2fa6dc"][i % 3]; wc.fillRect((i * 7) % 16, (i * 11) % 28, 1 + (i % 2), 4); }
+  const flow = new T.CanvasTexture(water);
+  flow.colorSpace = T.SRGBColorSpace; flow.magFilter = T.NearestFilter; flow.wrapS = flow.wrapT = T.RepeatWrapping;
+  const falls = new T.Mesh(new T.PlaneGeometry(1.5, S.falls.top), new T.MeshBasicMaterial({ map: flow }));
+  falls.position.set(S.falls.x, S.falls.top / 2, S.falls.z);
+  scene.add(falls);
+  // บอลลูนไข่ลอยไกลๆ
+  const balloons = [[9, -2.9, 5.6, -13], [3, 6.2, 6.4, -14], [4, -8.5, 7, -15]].map(([kind, x, y, z]) => {
+    const g = new T.Group(), basket = new T.Mesh(new T.BoxGeometry(0.4, 0.3, 0.4), lambert("#a86a2d"));
+    basket.position.y = -0.55;
+    g.add(new T.Mesh(eggs[kind], painted), basket);
+    for (const u of [-0.16, 0.16]) { const rope = new T.Mesh(new T.BoxGeometry(0.03, 0.6, 0.03), lambert("#6b4a2a")); rope.position.set(u, -0.2, 0.16); g.add(rope); }
+    g.position.set(x, y, z);
+    scene.add(g);
+    return { g, y };
+  });
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const back = new T.Mesh(blocks(farm, 0.36), painted);
-  back.position.y = 0.18;
-  scene.add(back);
   const meadow = new Map(); // ดอกไม้กับกอหญ้า
   for (let i = 0; i < 150; i++) {
     const a = rand() * Math.PI * 2, d = 4.9 + rand() * 6, x = Math.round((Math.sin(a) * d) / 0.13), z = Math.round((Math.cos(a) * d) / 0.13);
-    if (z > 70 || (z > 0 && z < 52 && Math.abs(x) < 14)) continue;
+    if (z > 70 || (z > 0 && Math.abs(x) < 14)) continue;
     if (i % 3) { meadow.set([x, 0, z].join(), "#3fa524"); meadow.set([x + 1, 0, z].join(), "#4db52c"); meadow.set([x, 1, z].join(), "#4db52c"); continue; }
     const petal = ["#ff6fb1", "#ffffff", "#ffcf24", "#b06bff"][i % 4];
     box(meadow, x, x, 0, 1, z, z, "#3fa524");
@@ -96,10 +111,8 @@ window.makeStage3d = (stage, calm) => {
   const flowers = new T.Mesh(blocks(meadow, 0.13), painted);
   flowers.position.y = 0.06;
   scene.add(flowers);
-  const sky = new Map();
-  for (const [x, y] of [[-20, 16], [6, 21], [24, 15], [-6, 27]]) { box(sky, x, x + 7, y, y, 0, 2, "#ffffff"); box(sky, x + 2, x + 5, y + 1, y + 1, 0, 2, "#ffffff"); }
-  const clouds = new T.Mesh(blocks(sky, 0.36), new T.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  clouds.position.set(0, 0, -11);
+  const clouds = new T.Mesh(blocks(S.clouds(), 0.3, 0, 0), new T.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  clouds.position.z = -19;
   scene.add(clouds);
 
   const belt = new T.Mesh(new T.RingGeometry(RAD - 0.8, RAD + 0.8, 72), lambert("#44506b"));
@@ -123,11 +136,10 @@ window.makeStage3d = (stage, calm) => {
   const shadow = (size) => { const m = new T.Mesh(new T.PlaneGeometry(size, size), shadowMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.065; scene.add(m); return m; };
   shadow(4.6);
   // ไข่ยักษ์กลางลาน
-  const giant = new T.Mesh(blocks(new Map([...shells[0]].map(([k, v]) => [k, v === "#fff0cf" ? GOLD : "#fff3b0"])), CELL * 1.65, 0.4), painted);
+  const giant = new T.Mesh(blocks(new Map([...shells[0]].map(([k, v]) => [k, v === "#fff0cf" ? GOLD : "#fff3b0"])), FINE * 1.65, 0.4), painted);
   giant.position.y = 0.55;
-  const stand = new T.Mesh(new T.BoxGeometry(2.4, 0.45, 2.4), lambert("#8d99ae"));
-  stand.position.y = 0.22;
-  scene.add(belt, ...kerbs, slats, giant, stand, pad);
+  solid(S.pedestal(), 0.1);
+  scene.add(belt, ...kerbs, slats, giant, pad);
 
   /* ---------- ไข่กับป้ายชื่อ ---------- */
   function makeSign(w, h, px) {
@@ -189,11 +201,13 @@ window.makeStage3d = (stage, calm) => {
   const base = { x: 0, y: 0.12, z: RAD + 0.7 };
   const PARTY = ["#ff4f9a", "#ffcf24", "#ffffff", "#28a8f5", "#a64bf0"];
   let hatch = null, bitList = [];
+  const skins = [];
+  const surface = (kind) => (skins[kind] ??= [...shells[kind]].filter(([k]) => { const [x, y, z] = k.split(",").map(Number); return z > 0 && !shells[kind].has([x, y, z + 1].join()); }));
   // เศษเปลือกเริ่มจากตำแหน่งบล็อกจริงบนไข่ power 0 = แค่ร่วง, 1 = แตกกระจาย
   function chips(kind, count, power, now) {
-    const cells = [...shells[kind]].filter(([k]) => { const [x, y, z] = k.split(",").map(Number); return !shells[kind].has([x * 1.2 | 0, y, (z > 0 ? z + 1 : z - 1)].join()); });
+    const cells = surface(kind);
     for (let i = 0; i < count; i++) {
-      const [key, color] = cells[Math.floor(Math.random() * cells.length)], [x, y, z] = key.split(",").map((v) => v * CELL * BIG);
+      const [key, color] = cells[Math.floor(Math.random() * cells.length)], [x, y, z] = key.split(",").map((v) => v * FINE * BIG);
       const a = Math.atan2(x, z) + Math.random() * 0.6 - 0.3, v = power ? 1.5 + Math.random() * 3.2 : 0.7;
       bitList.push({ x: base.x + x, y: base.y + y, z: base.z + z, vx: Math.sin(a) * v, vy: power ? 2.5 + Math.random() * 4.5 : 1.2, vz: Math.cos(a) * v * 0.7, r: Math.random() * 6, t0: now, color: power && i % 2 ? PARTY[i % PARTY.length] : color, s: power ? BIG * (0.8 + Math.random()) : 1 });
     }
@@ -260,7 +274,7 @@ window.makeStage3d = (stage, calm) => {
     });
     slats.rotation.y = offset * STEP;
     pad.material.opacity = calm ? 0.9 : 0.65 + Math.sin(now / (mode === "spin" ? 70 : 420)) * 0.35;
-    if (!calm) { giant.rotation.y = now / 4000; clouds.position.x = Math.sin(now / 16000) * 2; }
+    if (!calm) { giant.rotation.y = now / 4000; clouds.position.x = Math.sin(now / 16000) * 2; mill.rotation.z = -now / 1800; flow.offset.y = (now / 1400) % 1; balloons.forEach((b, i) => { b.g.position.y = b.y + Math.sin(now / 2300 + i * 2) * 0.18; }); }
 
     if (hatch) {
       const t = (now - hatch.t0) / 1000, p = smooth(clamp(t / HOP));
