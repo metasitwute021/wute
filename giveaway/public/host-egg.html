@@ -63,6 +63,18 @@ h2{font:600 19px/1.4 Mitr,"Noto Sans Thai",sans-serif;margin:0 0 8px}
 .panel label{display:block;font-weight:600;margin-top:10px}
 .panel p{margin:6px 0}
 .list li.quiet span{opacity:.62}
+.stage h1.got{white-space:nowrap;font-size:calc(clamp(24px,min(8cqw,4.8cqh),58px)*var(--fit,1))}
+.stage h1 i{font-style:normal;font-size:.72em;margin-right:.5em}
+.t1{--t:#35bd2f}.t2{--t:#7b4dff}.t3{--t:#ff9d00}
+.prizes{list-style:none;margin:0;padding:0}
+.prizes li{display:grid;grid-template-columns:minmax(0,1fr) 74px 44px;gap:6px;padding:8px 0 8px 10px;border-left:6px solid var(--t,#7c83bd);border-bottom:1px solid var(--line)}
+.prizes .name{grid-column:1/3}
+.prizes .drop{border:0;background:none;font-size:22px}
+.prizes .left{grid-column:2}
+.prizes .plain{align-self:center}
+.panel label.tick{display:flex;align-items:center;gap:10px;min-height:44px}
+.tick input{width:22px;height:22px;margin:0}
+.timer{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
 .note{font-size:14px;color:#3f467c}
 .field{width:100%;min-height:46px;padding:8px 12px;border:1.5px solid #7c83bd;border-radius:8px;background:#fff;font-size:16px}
 textarea.field{height:96px;resize:vertical}
@@ -122,6 +134,20 @@ textarea.field{height:96px;resize:vertical}
       <input class="field" id="prize" maxlength="40" placeholder="สุ่มแจกของ">
       <div class="row"><button class="btn" id="open"></button></div>
       <p class="note" id="openNote"></p>
+      <label for="every">นับถอยหลังรอบถัดไป (นาที)</label>
+      <div class="timer"><input class="field" id="every" type="number" inputmode="numeric" min="1" max="180"><button class="btn" id="timer"></button></div>
+      <p class="note">พอเก็บผลแล้วจะเริ่มนับรอบใหม่ให้เอง ครบเวลาแล้วจอจะเตือน แต่คุณเป็นคนกดสุ่ม</p>
+    </section>
+
+    <section class="s-prize">
+      <h2>ของรางวัล</h2>
+      <p class="note" id="prizeNone">จะแจกอะไรก็พิมพ์ใส่ได้เลย เปลี่ยนได้ตลอดระหว่างไลฟ์ ถ้าเว้นว่างไว้จะสุ่มแค่ชื่อ</p>
+      <ul class="prizes" id="prizes"></ul>
+      <div class="row"><button class="btn main" id="addPrize">เพิ่มของ</button><button class="btn" id="samplePrize">ใส่ตัวอย่าง</button></div>
+      <label class="tick"><input type="checkbox" id="tiers">แบ่งระดับไข่ ธรรมดา หายาก ตำนาน</label>
+      <div id="nowBox"><label for="now">รอบหน้าแจก</label>
+      <select class="field" id="now"></select>
+      <p class="note" id="odds"></p></div>
     </section>
 
     <section class="s-tiktok">
@@ -174,7 +200,8 @@ textarea.field{height:96px;resize:vertical}
 </div>
 
 <style>
-:root{--i-screen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E");
+:root{--i-gift:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16v4H4zM5.500 13v7h13v-7M12 9v11M12 9c-5 0-5-5-2.500-5S12 9 12 9s0-5 2.500-5S17 9 12 9z'/%3E%3C/svg%3E");
+--i-screen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E");
 --i-chat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H11l-5 4v-4H4z'/%3E%3Cpath d='M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01'/%3E%3C/svg%3E");
 --i-link:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.300 1.300M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.300'/%3E%3C/svg%3E");
 --i-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
@@ -193,6 +220,7 @@ textarea.field{height:96px;resize:vertical}
 .farm-ui ::selection{background:var(--gold);color:var(--ink)}
 .farm-ui :focus-visible{outline:4px solid var(--focus);outline-offset:2px}
 .farm h1{position:relative;max-width:88%;padding:.16em .8em .2em;border:4px solid var(--ink);border-radius:14px;background:linear-gradient(#d18a46 0 48%,#bd7434 48% 52%,#c97f3c 52%);box-shadow:inset 0 3px #f0b577,inset 0 -5px #99561f,0 6px 14px #14213d40;font-size:clamp(24px,min(8cqw,4.8cqh),58px);paint-order:stroke fill;-webkit-text-stroke:.2em var(--ink);stroke-linejoin:round}
+.farm h1.got[class]:not(.t0){background:var(--t);box-shadow:inset 0 4px #ffffff73,inset 0 -6px #14213d40,0 6px 14px #14213d40}
 .farm h1::before,.farm h1::after{content:"";position:absolute;bottom:100%;width:7px;height:30cqh;background:repeating-linear-gradient(-35deg,#f3d9a4 0 5px,#c99b57 5px 9px);border:2px solid var(--ink);border-block:0}
 .farm h1::before{left:12%}.farm h1::after{right:12%}
 .farm .how{margin-top:1.2cqh;padding:.2em .9em .25em;border-radius:14px;background:#14213de0;color:#fff;font-weight:600;font-size:clamp(16px,min(4.5cqw,2.7cqh),30px)}
@@ -216,6 +244,11 @@ textarea.field{height:96px;resize:vertical}
 .farm-ui .app.solo{grid-template-columns:minmax(0,1fr)}
 .farm-ui .panel section{--c:#28a8f5;--d:#1479bd;--i:var(--i-chat);margin:0 0 18px;padding:0 16px 16px;border:3px solid var(--ink);border-radius:16px;background:#fff;overflow:clip}
 .farm-ui .panel .s-show{--c:#a64bf0;--d:#7a2bbd;--i:var(--i-screen)}
+.farm-ui .panel .s-prize{--c:#f0453a;--d:#b92a20;--i:var(--i-gift)}
+.farm-ui .prizes li{margin-bottom:8px;padding:8px;border:0;border-left:9px solid var(--t,#7fb6d9);border-radius:10px;background:#eef6fc}
+.farm-ui .prizes .drop{border-radius:10px;color:#8b1f17}
+.farm-ui .prizes .drop:hover{background:#ffd9d5}
+.farm-ui .panel .tick{margin:10px 0 4px}
 .farm-ui .panel .s-link{--c:#14b3a4;--d:#0b8277;--i:var(--i-link)}
 .farm-ui .panel .s-add{--c:#35bd2f;--d:#1f8f2a;--i:var(--i-plus)}
 .farm-ui .panel .s-pool{--c:#ff8a2b;--d:#cf6410;--i:var(--i-egg)}
@@ -5041,6 +5074,8 @@ window.makeStage3d = (stage, calm) => {
   const dummy = new T.Object3D(), tint = new T.Color(), HOP = 0.55, KNOCKS = [0.75, 1.3, 1.8], BURST = 2.35, BIG = 1.55;
   const base = { x: 0, y: 0.12, z: RAD + 0.7 };
   const PARTY = ["#ff4f9a", "#ffcf24", "#ffffff", "#28a8f5", "#a64bf0"];
+  const AURA = ["#fff7b8", "#b6ff8a", "#b18cff", "#ffc21a"]; // สีแสงตามระดับไข่ 0 = ไม่แบ่งระดับ
+  const aura = (e) => rays.children.forEach((m) => { m.material.color.set(AURA[e.tier ?? 0]); m.material.opacity = e.tier > 1 ? 0.72 : 0.5; });
   let hatch = null, bitList = [];
   const skins = [];
   const surface = (kind) => (skins[kind] ??= [...shells[kind]].filter(([k]) => { const [x, y, z] = k.split(",").map(Number); return z > 0 && !shells[kind].has([x, y, z + 1].join()); }));
@@ -5062,14 +5097,14 @@ window.makeStage3d = (stage, calm) => {
     const f = ring.front();
     hero.geometry = f.egg.geometry; hero.visible = true;
     f.egg.visible = f.sign.mesh.visible = false;
-    ring.mode = "hatch"; bitList = [];
-    return new Promise((done) => { hatch = { t0: performance.now(), kind: f.kind, knocks: 0, done, sound }; });
+    ring.mode = "hatch"; bitList = []; aura(e);
+    return new Promise((done) => { hatch = { t0: performance.now(), kind: f.kind, tier: e.tier, knocks: 0, done, sound }; });
   }
   let wonAt = 0;
   function win(e) {
     const f = ring.front();
     hero.visible = f.egg.visible = f.sign.mesh.visible = false;
-    print(title, e, PINK);
+    print(title, e, PINK); aura(e);
     pet.geometry = pets[f.kind];
     pet.visible = rays.visible = true;
     ring.mode = "won"; wonAt = performance.now();
@@ -5125,6 +5160,10 @@ window.makeStage3d = (stage, calm) => {
       hero.position.set(0, base.y + Math.sin(p * Math.PI) * 0.8, RAD + (base.z - RAD) * p);
       hero.rotation.set(0, (1 - p) * 1.2, shake);
       hero.scale.set(s * (1 + swell), s * (1 - swell * 0.4), s * (1 + swell));
+      if (hatch.tier && t > KNOCKS[0]) { // แสงบอกระดับลอดออกมาก่อนไข่แตก
+        rays.visible = true; rays.position.set(0, 1.2, base.z - 1.1); rays.rotation.z = t * 0.9;
+        rays.scale.setScalar(clamp((t - KNOCKS[0]) / (BURST - KNOCKS[0])) * (0.5 + hatch.tier * 0.2));
+      }
       if (t >= BURST) { const { done, sound } = hatch; hatch = null; sound(90, 0, 0.5, 0.5); done(); }
     }
     if (mode === "won") {
@@ -5183,7 +5222,7 @@ const scene = window.makeStage3d?.($("stage"), calm) ?? null;
 
 /* ---------- ข้อมูล ---------- */
 // entries: {key, name, id, no, seen}  key กันชื่อซ้ำ, id คือ @ชื่อผู้ใช้ (ถ้ามี), seen คือเวลาที่ขยับล่าสุดในไลฟ์
-const blank = { title: "", word: "", open: true, muted: false, entries: [], wins: [], next: 1, round: 0, after: 0, idle: 5, claim: 45, tkAt: 0 };
+const blank = { title: "", word: "", open: true, muted: false, entries: [], wins: [], next: 1, round: 0, after: 0, idle: 5, claim: 45, tkAt: 0, prizes: [], tiers: true, now: "", every: 10, timer: 0 };
 let s = { ...blank };
 try { s = { ...blank, ...JSON.parse(localStorage.giveaway ?? "{}") }; } catch {}
 s.entries = s.entries.filter((e) => !e.demo); s.wins = s.wins.filter((e) => !e.demo); // ชื่อจากไลฟ์จำลองไม่เก็บข้ามรอบ
@@ -5226,10 +5265,18 @@ function settle(state) {
   claim = { state };
   current.claim = state; current.absent = state === "no";
   tone(state === "yes" ? 1047 : 196, 0, .5, .25);
-  save(); render();
+  save(); render(); paintPrizes();
 }
-let quietKey = "";
+let quietKey = "", swap = 0;
 setInterval(() => {
+  if (!busy && !current) {
+    const turn = Math.floor(Date.now() / 5000);
+    if (turn !== swap) { swap = turn; sign(); }
+    if (s.timer && $("clock")) {
+      if (Date.now() >= s.timer) { $("clock").id = ""; [784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .18, .3, .2)); render(); }
+      else $("clock").textContent = mmss();
+    }
+  }
   if (claim?.state === "wait") {
     if (!linked()) { claim = null; delete current.claim; } // หลุดการเชื่อมต่อ ตัดสินแทนไม่ได้ ให้สตรีมเมอร์ดูเอง
     else if (Date.now() >= claim.until) return settle("no");
@@ -5250,6 +5297,64 @@ function pick(n) {
   const limit = Math.floor(2 ** 32 / n) * n, box = new Uint32Array(1);
   do crypto.getRandomValues(box); while (box[0] >= limit);
   return box[0] % n;
+}
+
+/* ---------- ของรางวัล ---------- */
+// prizes: {id, name, tier, qty}  ผลแต่ละรอบจำ {pid, prize, tier} ไว้ ของที่เหลือจึงคิดจากผลจริง คนไม่อยู่ของก็กลับมาเอง
+const TIERS = ["", "ธรรมดา", "หายาก", "ตำนาน"];
+const given = (p) => s.wins.filter((w) => w.pid === p.id && !w.absent && !(busy && w === s.wins.at(-1))).length;
+const left = (p) => Math.max(0, p.qty - given(p));
+const named = () => s.prizes.filter((p) => p.name);
+const ready2give = () => named().filter((p) => left(p) && (!s.now || p.id === s.now));
+const soldOut = () => named().length > 0 && !ready2give().length;
+function pickPrize(again) { // ทุกชิ้นที่เหลือมีโอกาสเท่ากัน ของที่มีน้อยชิ้นจึงออกยากเอง
+  const list = ready2give(), same = list.find((p) => p.id === again) ?? named().find((p) => p.id === again && left(p));
+  if (same || !list.length) return same;
+  let k = pick(list.reduce((sum, p) => sum + left(p), 0));
+  return list.find((p) => (k -= left(p)) < 0);
+}
+function paintPrizes(rebuild) {
+  if (rebuild) $("prizes").replaceChildren(...s.prizes.map((p) => {
+    const li = document.createElement("li"), name = document.createElement("input"), qty = document.createElement("input"), drop = document.createElement("button");
+    let tier;
+    name.className = "field name"; name.maxLength = 30; name.placeholder = "ชื่อของรางวัล"; name.value = p.name; name.setAttribute("aria-label", "ชื่อของรางวัล");
+    name.addEventListener("input", () => { p.name = clean(name.value); save(); paintPrizes(); render(); });
+    if (s.tiers) {
+      tier = document.createElement("select"); tier.setAttribute("aria-label", "ระดับไข่"); tier.className = "field";
+      tier.append(...[1, 2, 3].map((v) => new Option("ไข่" + TIERS[v], v))); tier.value = p.tier; li.className = "t" + p.tier;
+      tier.addEventListener("change", () => { p.tier = +tier.value; li.className = "t" + p.tier; save(); render(); });
+    } else { tier = document.createElement("span"); tier.className = "note plain"; tier.textContent = "เหลือกี่ชิ้น"; }
+    qty.className = "field left"; qty.type = "number"; qty.min = 0; qty.max = 9999; qty.inputMode = "numeric"; qty.dataset.id = p.id; qty.setAttribute("aria-label", "เหลือกี่ชิ้น");
+    qty.addEventListener("input", () => { p.qty = Math.min(9999, Math.max(0, Math.floor(+qty.value) || 0)) + given(p); save(); paintPrizes(); render(); });
+    drop.className = "drop"; drop.textContent = "×"; drop.setAttribute("aria-label", "ลบของชิ้นนี้");
+    drop.addEventListener("click", () => { s.prizes = s.prizes.filter((o) => o !== p); if (s.now === p.id) s.now = ""; save(); paintPrizes(true); render(); });
+    li.append(name, drop, tier, qty);
+    return li;
+  }));
+  for (const el of $("prizes").querySelectorAll(".left")) if (el !== document.activeElement) el.value = left(s.prizes.find((p) => p.id === el.dataset.id));
+  const list = named();
+  $("prizeNone").hidden = s.prizes.length > 0;
+  $("nowBox").hidden = !list.length;
+  $("now").replaceChildren(new Option("สุ่มจากของที่เหลือทั้งหมด", ""), ...list.map((p) => new Option(`${p.name} (เหลือ ${left(p)})`, p.id)));
+  if (!list.some((p) => p.id === s.now)) s.now = "";
+  $("now").value = s.now;
+  const total = list.reduce((sum, p) => sum + left(p), 0);
+  $("odds").textContent = s.now || list.length < 2 || !total ? "" : "โอกาสออก " + list.map((p) => `${p.name} ${+((left(p) / total) * 100).toFixed(1)}%`).join(", ");
+}
+const mmss = () => { const t = Math.max(0, Math.ceil((s.timer - Date.now()) / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+// ป้ายบนสุด: ตอนรอสลับหัวข้อกับของที่ลุ้นได้ ตอนประกาศผลโชว์ของที่ได้
+function sign() {
+  const h = $("title"), list = busy || current ? [] : ready2give(), turn = swap % (list.length + 1);
+  const p = current?.prize ? { name: current.prize, tier: current.tier } : turn && list[turn - 1];
+  const tier = p && s.tiers ? p.tier : 0, text = p ? p.name : s.title || "สุ่มแจกของ", key = [tier, !!p, text, h.parentNode.clientWidth].join();
+  if (h.dataset.key === key) return;
+  h.dataset.key = key;
+  h.className = p ? "got t" + tier : "";
+  h.style.removeProperty("--fit");
+  h.replaceChildren();
+  if (tier) { const i = document.createElement("i"); i.textContent = TIERS[tier]; h.append(i); }
+  h.append(text);
+  for (let k = .95; p && k >= .4 && h.scrollWidth > h.clientWidth; k -= .05) h.style.setProperty("--fit", k);
 }
 
 /* ---------- แสดงผล ---------- */
@@ -5273,13 +5378,14 @@ function render() {
 }
 function paint() {
   const n = s.entries.length, ready = live(), m = ready.length;
-  $("title").textContent = s.title || "สุ่มแจกของ";
+  sign();
   const how = $("how");
   how.replaceChildren();
   const b = document.createElement("b");
   if (current && claim?.state === "wait") { b.textContent = Math.max(0, Math.ceil((claim.until - Date.now()) / 1000)); how.append("พิมพ์อะไรก็ได้ในแชตภายใน ", b, " วินาที"); }
   else if (current) { how.append({ yes: "ยืนยันแล้ว อยู่ในไลฟ์จริง ยินดีด้วย", no: "หมดเวลา ไม่มีคำตอบ" }[claim?.state] ?? "ยินดีด้วย"); }
   else if (busy) { how.append(`กำลังสุ่มจาก ${(m + 1).toLocaleString()} ชื่อ`); }
+  else if (soldOut()) { how.append(s.now ? "ของที่เลือกไว้หมดแล้ว" : "ของรางวัลหมดแล้ว"); }
   else if (!s.open) { how.append(`ปิดรับชื่อแล้ว มี ${n.toLocaleString()} ชื่อ`); }
   else {
     if (linked()) {
@@ -5289,6 +5395,14 @@ function paint() {
     if (n) { if (how.childNodes.length) how.append(document.createElement("br")); how.append(m < n ? `ได้ลุ้น ${m.toLocaleString()} คน พักอยู่ ${(n - m).toLocaleString()} คน` : `ลงชื่อแล้ว ${n.toLocaleString()} คน`); }
     else if (!how.childNodes.length) how.append("ยังไม่มีชื่อ เพิ่มชื่อจากเมนูก่อน");
   }
+  if (s.timer && !busy && !current && !soldOut()) {
+    const line = document.createElement("span"), clock = document.createElement("b");
+    if (Date.now() < s.timer) { clock.id = "clock"; clock.textContent = mmss(); line.append("สุ่มรอบหน้าใน ", clock); }
+    else { clock.textContent = "ได้เวลาสุ่มแล้ว"; line.append(clock); }
+    how.prepend(line, document.createElement("br"));
+  }
+  $("timer").textContent = s.timer ? "หยุดนับ" : "เริ่มนับถอยหลัง";
+  $("timer").classList.toggle("off", !!s.timer);
   if (!busy && !current && scene) scene.idle(ready);
   else if (!busy && !current) {
     $("strip").style.transform = "";
@@ -5302,7 +5416,7 @@ function paint() {
   const st = current ? claim?.state : "";
   $("again").hidden = !current || st === "yes" || (st !== "no" && !m);
   $("again").textContent = st === "no" ? "ให้รางวัลคนนี้อยู่ดี" : st === "wait" ? "ไม่รอแล้ว สุ่มใหม่" : "ไม่อยู่ในไลฟ์ สุ่มแทน";
-  $("go").disabled = busy || (!m && !current);
+  $("go").disabled = busy || (!current && (!m || soldOut()));
   $("go").textContent = busy ? "กำลังสุ่ม" : st === "wait" ? "เห็นแล้วว่าอยู่ ยืนยันเลย" : st === "no" ? (m ? "สุ่มคนใหม่" : "ปิดผลนี้") : current ? "เก็บผลนี้ ไปต่อ" : "สุ่มชื่อ";
 
   $("open").classList.toggle("off", !s.open);
@@ -5330,6 +5444,7 @@ function paint() {
   $("wins").replaceChildren(...shownWins.map((w) => {
     const li = document.createElement("li"), sp = document.createElement("span");
     sp.textContent = `${w.name} ${w.id}`;
+    if (w.prize) sp.append(document.createElement("br"), "ได้ " + w.prize);
     li.append(sp);
     const tag = w.absent ? "ไม่อยู่" : { yes: "ยืนยันแล้ว", wait: "รอยืนยัน" }[w.claim];
     if (tag) { const sm = document.createElement("small"); sm.textContent = tag; li.append(sm); }
@@ -5350,13 +5465,16 @@ function tone(freq, at, len, vol) {
 }
 
 /* ---------- สุ่ม ---------- */
-async function draw() {
+async function draw(again) { // again: รหัสของที่คนก่อนหน้าไม่อยู่รับ คนใหม่ได้ลุ้นชิ้นเดิม
   const ready = live();
   if (busy || !ready.length) return;
+  const prize = pickPrize(again);
+  if (!prize && named().length) { current = claim = null; save(); paintPrizes(); return render(); }
   try { audio ??= new AudioContext(); audio.resume(); } catch {}
   current = claim = null;
   const won = ready.splice(pick(ready.length), 1)[0];
   s.entries.splice(s.entries.indexOf(won), 1);
+  if (prize) Object.assign(won, { pid: prize.id, prize: prize.name, tier: s.tiers ? prize.tier : 0 });
   s.wins.push(won); // บันทึกก่อนหมุน ปิดหน้ากลางคันผลก็ไม่หาย
   busy = true;
   save(); paint();
@@ -5369,9 +5487,9 @@ async function draw() {
   busy = false; current = won;
   if (won.id && s.claim && linked()) { claim = { state: "wait", until: Date.now() + s.claim * 1000 }; won.claim = "wait"; save(); demoAnswer(won); }
   $("winner").replaceChildren(ticket(won));
-  paint();
+  paint(); paintPrizes();
   if (scene) scene.win(won); else fitWinner();
-  [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .5, .2));
+  [523, 659, 784, 1047, ...(won.tier > 1 ? [1319] : []), ...(won.tier > 2 ? [1047, 1319, 1568, 2093] : [])].forEach((f, i) => tone(f, i * .12, .5, .2));
   if (!calm && !scene) confetti();
 }
 async function reel(won, pool) {
@@ -5418,14 +5536,14 @@ function confetti() {
 }
 $("go").addEventListener("click", () => {
   if (claim?.state === "wait") settle("yes");
-  else if (claim?.state === "no" && live().length) draw();
-  else if (current) { current = claim = null; render(); }
+  else if (claim?.state === "no" && live().length) draw(current.pid);
+  else if (current) { current = claim = null; if (s.timer) s.timer = Date.now() + s.every * 60000; save(); render(); }
   else draw();
 });
 $("again").addEventListener("click", () => {
   if (!current) return;
   if (claim?.state === "no") return settle("yes");
-  current.absent = true; draw();
+  current.absent = true; draw(current.pid);
 });
 
 /* ---------- คอมเมนต์ TikTok ผ่าน TikFinity ---------- */
@@ -5484,6 +5602,7 @@ function demoStop() {
   const gone = (e) => { if (e.demo) keys.delete(e.key); return !e.demo; };
   s.entries = s.entries.filter(gone); s.wins = s.wins.filter(gone);
   if (current?.demo) current = claim = null;
+  paintPrizes();
   $("demo").textContent = "ลองไลฟ์จำลอง"; $("demo").classList.remove("off"); $("tkMsg").textContent = "";
   save(); render();
 }
@@ -5584,6 +5703,17 @@ setInterval(poll, 2500);
 
 /* ---------- เมนู ---------- */
 $("prize").value = s.title; $("word").value = s.word;
+const newPrize = (name = "", tier = 1, qty = 1) => s.prizes.push({ id: crypto.getRandomValues(new Uint32Array(2)).join("-"), name, tier, qty });
+$("addPrize").addEventListener("click", () => { newPrize(); save(); paintPrizes(true); $("prizes").lastChild.querySelector("input").focus(); });
+$("samplePrize").addEventListener("click", () => { newPrize("สติกเกอร์", 1, 6); newPrize("ไอเทมในเกม", 2, 3); newPrize("บัตรเติมเกม", 3, 1); save(); paintPrizes(true); render(); });
+$("tiers").checked = s.tiers;
+$("tiers").addEventListener("change", () => { s.tiers = $("tiers").checked; save(); paintPrizes(true); render(); });
+$("now").addEventListener("change", () => { s.now = $("now").value; save(); paintPrizes(); render(); });
+if (s.timer < Date.now()) s.timer = 0;
+$("every").value = s.every;
+$("every").addEventListener("input", () => { const v = Math.floor(+$("every").value); if (v >= 1 && v <= 180) { s.every = v; if (s.timer) s.timer = Date.now() + v * 60000; save(); render(); } });
+$("every").addEventListener("blur", () => { $("every").value = s.every; });
+$("timer").addEventListener("click", () => { s.timer = s.timer ? 0 : Date.now() + s.every * 60000; save(); render(); });
 let titleTimer;
 $("prize").addEventListener("input", () => {
   s.title = clean($("prize").value); save(); render();
@@ -5609,7 +5739,7 @@ async function copy(btn, text) {
   setTimeout(() => { btn.textContent = was; }, 1500);
 }
 $("copyLink").addEventListener("click", () => copy($("copyLink"), location.origin));
-$("copyWins").addEventListener("click", () => copy($("copyWins"), s.wins.filter((w) => !w.absent).map((w) => `${w.name} ${w.id}`.trim()).join("\n")));
+$("copyWins").addEventListener("click", () => copy($("copyWins"), s.wins.filter((w) => !w.absent).map((w) => `${w.name} ${w.id}`.trim() + (w.prize ? " ได้ " + w.prize : "")).join("\n")));
 let sure;
 $("reset").addEventListener("click", async () => {
   if (busy) return;
@@ -5628,11 +5758,13 @@ $("reset").addEventListener("click", async () => {
     polling = false;
   }
   if (demo) demoStop();
-  s.entries = []; s.wins = []; s.next = 1; keys = new Set(); current = claim = null; save(); render();
+  for (const p of s.prizes) p.qty = left(p); // ของที่แจกไปแล้วไม่กลับมา
+  s.entries = []; s.wins = []; s.next = 1; keys = new Set(); current = claim = null; save(); render(); paintPrizes();
 });
 window.stage3d = scene;
 if (PREVIEW) $("tkNote").textContent = "ส่วนนี้ใช้ได้เมื่อเปิดไฟล์จริงบนคอม หน้าตัวอย่างนี้เชื่อมต่อไม่ได้ แต่กดลองไลฟ์จำลองได้";
 $("tk").disabled = PREVIEW;
+paintPrizes(true);
 paint();
 boot();
 }

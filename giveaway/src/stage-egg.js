@@ -200,6 +200,8 @@ window.makeStage3d = (stage, calm) => {
   const dummy = new T.Object3D(), tint = new T.Color(), HOP = 0.55, KNOCKS = [0.75, 1.3, 1.8], BURST = 2.35, BIG = 1.55;
   const base = { x: 0, y: 0.12, z: RAD + 0.7 };
   const PARTY = ["#ff4f9a", "#ffcf24", "#ffffff", "#28a8f5", "#a64bf0"];
+  const AURA = ["#fff7b8", "#b6ff8a", "#b18cff", "#ffc21a"]; // สีแสงตามระดับไข่ 0 = ไม่แบ่งระดับ
+  const aura = (e) => rays.children.forEach((m) => { m.material.color.set(AURA[e.tier ?? 0]); m.material.opacity = e.tier > 1 ? 0.72 : 0.5; });
   let hatch = null, bitList = [];
   const skins = [];
   const surface = (kind) => (skins[kind] ??= [...shells[kind]].filter(([k]) => { const [x, y, z] = k.split(",").map(Number); return z > 0 && !shells[kind].has([x, y, z + 1].join()); }));
@@ -221,14 +223,14 @@ window.makeStage3d = (stage, calm) => {
     const f = ring.front();
     hero.geometry = f.egg.geometry; hero.visible = true;
     f.egg.visible = f.sign.mesh.visible = false;
-    ring.mode = "hatch"; bitList = [];
-    return new Promise((done) => { hatch = { t0: performance.now(), kind: f.kind, knocks: 0, done, sound }; });
+    ring.mode = "hatch"; bitList = []; aura(e);
+    return new Promise((done) => { hatch = { t0: performance.now(), kind: f.kind, tier: e.tier, knocks: 0, done, sound }; });
   }
   let wonAt = 0;
   function win(e) {
     const f = ring.front();
     hero.visible = f.egg.visible = f.sign.mesh.visible = false;
-    print(title, e, PINK);
+    print(title, e, PINK); aura(e);
     pet.geometry = pets[f.kind];
     pet.visible = rays.visible = true;
     ring.mode = "won"; wonAt = performance.now();
@@ -284,6 +286,10 @@ window.makeStage3d = (stage, calm) => {
       hero.position.set(0, base.y + Math.sin(p * Math.PI) * 0.8, RAD + (base.z - RAD) * p);
       hero.rotation.set(0, (1 - p) * 1.2, shake);
       hero.scale.set(s * (1 + swell), s * (1 - swell * 0.4), s * (1 + swell));
+      if (hatch.tier && t > KNOCKS[0]) { // แสงบอกระดับลอดออกมาก่อนไข่แตก
+        rays.visible = true; rays.position.set(0, 1.2, base.z - 1.1); rays.rotation.z = t * 0.9;
+        rays.scale.setScalar(clamp((t - KNOCKS[0]) / (BURST - KNOCKS[0])) * (0.5 + hatch.tier * 0.2));
+      }
       if (t >= BURST) { const { done, sound } = hatch; hatch = null; sound(90, 0, 0.5, 0.5); done(); }
     }
     if (mode === "won") {
