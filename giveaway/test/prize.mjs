@@ -58,7 +58,7 @@ assert.deepEqual(await lefts(), [1, 0, 0]);
 await keep();
 
 // นับถอยหลัง
-await page.fill("#every", "2"); await page.click("#timer"); await pass(1);
+await page.fill("#every", "2"); await page.click("#timer"); await pass(2);
 assert.match(await text("#how"), /สุ่มรอบหน้าใน 1:5\d/);
 await pass(121);
 assert.match(await text("#how"), /ได้เวลาสุ่มแล้ว/);
