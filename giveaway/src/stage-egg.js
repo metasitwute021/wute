@@ -48,44 +48,12 @@ window.makeStage3d = (stage, calm) => {
     return g;
   }
   const spot = (x, y, z, n) => Math.sin(x * 1.3 + y * 0.9) + Math.sin(z * 1.4 - y * 1.1) + Math.sin(x * 0.8 - z) > n;
-  const SHELLS = [
-    (x, y, z) => (spot(x, y, z, 0.9) ? "#1f8a3b" : "#6fe06a"),
-    (x, y) => (y % 5 < 2 ? "#ffd1f3" : "#a64bf0"),
-    (x, y, z) => (Math.abs(((x + z + 40) % 6) - 3) + 5 > y && y > 2 ? "#ffcf24" : "#f0453a"),
-    (x, y, z) => (spot(x, y, z, 1.1) ? "#ffffff" : "#28a8f5"),
-    (x, y, z) => (spot(x, y, z, 1) ? "#f08a2c" : "#fff0cf"),
-    (x, y) => (y > 8 ? "#ff6fb1" : y > 5 ? "#ffd9ea" : "#28c7b7"),
-  ];
-  const CELL = 0.105, TALL = 14;
-  function eggCells(paint) {
-    const cells = new Map();
-    for (let y = 0; y < TALL; y++) {
-      const t = (y + 0.5) / TALL, r = 5.4 * Math.sin(Math.PI * t) ** 0.55 * (1.12 - 0.42 * t);
-      for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) if (x * x + z * z <= r * r) cells.set([x, y, z].join(), paint(x, y, z));
-    }
-    return cells;
-  }
-  const shells = SHELLS.map(eggCells), eggs = shells.map((c) => blocks(c, CELL, 0.45));
+  const CELL = 0.105;
+  const shells = window.ZOO.map((z) => z.egg), eggs = shells.map((c) => blocks(c, CELL, 0.4)), pets = window.ZOO.map((z) => blocks(z.pet, CELL, 0.25));
 
   function box(cells, x0, x1, y0, y1, z0, z1, color) {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) cells.set([x, y, z].join(), color);
   }
-  function petCells() {
-    const c = new Map();
-    box(c, -4, 4, 2, 9, -3, 3, "#ffe14a"); box(c, -3, 3, 10, 10, -2, 2, "#ffe14a"); // ตัว
-    box(c, -2, 2, 2, 5, 4, 4, "#fff6c2"); // พุง
-    for (const s of [-1, 1]) {
-      box(c, s * 2, s * 2, 7, 8, 4, 4, INK); // ตา
-      box(c, s * 3, s * 3, 5, 5, 4, 4, "#ff8fb0"); // แก้ม
-      box(c, Math.min(s * 5, s * 6), Math.max(s * 5, s * 6), 4, 7, -1, 1, "#f5b81f"); // ปีก
-      box(c, s * 2, s * 2, 0, 1, 0, 0, "#f08a2c"); box(c, s * 2, s * 2, 0, 0, 1, 2, "#f08a2c"); // ขา
-    }
-    box(c, -1, 1, 6, 6, 4, 5, "#f08a2c"); // ปาก
-    box(c, -3, 3, 11, 11, -2, 2, "#ff4f9a"); // มงกุฎ
-    for (const x of [-3, 0, 3]) for (const z of [-2, 2]) box(c, x, x, 12, x ? 12 : 13, z, z, "#ff4f9a");
-    return c;
-  }
-
   /* ---------- ฉาก ---------- */
   const tile = document.createElement("canvas");
   tile.width = tile.height = 2;
@@ -118,7 +86,7 @@ window.makeStage3d = (stage, calm) => {
   const meadow = new Map(); // ดอกไม้กับกอหญ้า
   for (let i = 0; i < 150; i++) {
     const a = rand() * Math.PI * 2, d = 4.9 + rand() * 6, x = Math.round((Math.sin(a) * d) / 0.13), z = Math.round((Math.cos(a) * d) / 0.13);
-    if (z > 70) continue;
+    if (z > 70 || (z > 0 && z < 52 && Math.abs(x) < 14)) continue;
     if (i % 3) { meadow.set([x, 0, z].join(), "#3fa524"); meadow.set([x + 1, 0, z].join(), "#4db52c"); meadow.set([x, 1, z].join(), "#4db52c"); continue; }
     const petal = ["#ff6fb1", "#ffffff", "#ffcf24", "#b06bff"][i % 4];
     box(meadow, x, x, 0, 1, z, z, "#3fa524");
@@ -155,7 +123,7 @@ window.makeStage3d = (stage, calm) => {
   const shadow = (size) => { const m = new T.Mesh(new T.PlaneGeometry(size, size), shadowMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.065; scene.add(m); return m; };
   shadow(4.6);
   // ไข่ยักษ์กลางลาน
-  const giant = new T.Mesh(blocks(eggCells((x, y, z) => (spot(x, y, z, 1.1) ? "#fff3b0" : GOLD)), CELL * 1.65, 0.4), painted);
+  const giant = new T.Mesh(blocks(new Map([...shells[0]].map(([k, v]) => [k, v === "#fff0cf" ? GOLD : "#fff3b0"])), CELL * 1.65, 0.4), painted);
   giant.position.y = 0.55;
   const stand = new T.Mesh(new T.BoxGeometry(2.4, 0.45, 2.4), lambert("#8d99ae"));
   stand.position.y = 0.22;
@@ -201,7 +169,7 @@ window.makeStage3d = (stage, calm) => {
   const ring = window.makeRing(faces, (f) => print(f.sign, f.e, GREEN), 0.35);
 
   /* ---------- ฟักไข่ ---------- */
-  const hero = new T.Mesh(eggs[0], painted), pet = new T.Mesh(blocks(petCells(), CELL, 0.25), painted), title = makeSign(3.2, 1, 1280);
+  const hero = new T.Mesh(eggs[0], painted), pet = new T.Mesh(pets[0], painted), title = makeSign(3.2, 1, 1280);
   const rays = new T.Group();
   for (let i = 0; i < 10; i++) {
     const m = new T.Mesh(new T.ConeGeometry(0.42, 5, 4, 1, true), new T.MeshBasicMaterial({ color: "#fff7b8", transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false }));
@@ -247,6 +215,7 @@ window.makeStage3d = (stage, calm) => {
     const f = ring.front();
     hero.visible = f.egg.visible = f.sign.mesh.visible = false;
     print(title, e, PINK);
+    pet.geometry = pets[f.kind];
     pet.visible = rays.visible = true;
     ring.mode = "won"; wonAt = performance.now();
     if (!calm) chips(f.kind, BITS, 1, wonAt);
@@ -340,6 +309,7 @@ window.makeStage3d = (stage, calm) => {
   return {
     idle(entries) { hide(); ring.idle(entries); },
     run(...args) { hide(); return ring.run(...args); },
+    kind: (i) => { faces.forEach((f) => { f.kind = i; f.egg.geometry = eggs[i]; }); }, // ใช้ตอนตรวจหน้าตาไข่ทีละธีม
     reveal, win, front: () => ring.front().e,
     hatching: () => !!hatch,
     info: () => renderer.info.render,

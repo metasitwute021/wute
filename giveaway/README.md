@@ -30,6 +30,6 @@ npm run deploy
 หน้าสุ่มเดียวกัน เปลี่ยนแค่ฉาก เปิดเป็นไฟล์เดี่ยวได้ เครื่องที่วาด 3D ไม่ได้จะใช้แบบ 2D ให้เอง
 
 - `public/host3d.html` วงล้อตั๋ว (ฉากอยู่ใน `src/stage3d.js`)
-- `public/host-egg.html` ฟาร์มไข่บล็อก (ฉากอยู่ใน `src/stage-egg.js`)
+- `public/host-egg.html` ฟาร์มไข่บล็อก (ฉาก `src/stage-egg.js`, หน้าตาเมนู `src/stage-egg.css`, ไข่กับสัตว์ `src/zoo.js`)
 
 ห้ามแก้สองไฟล์นี้ตรงๆ ให้แก้ `public/host.html`, `src/ring.js` หรือไฟล์ฉาก แล้วรัน `npm run build:3d`
