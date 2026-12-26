@@ -67,6 +67,7 @@ h2{font:600 19px/1.4 Mitr,"Noto Sans Thai",sans-serif;margin:0 0 8px}
 textarea.field{height:96px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
 .btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
 .status{font-weight:600}
 .list{list-style:none;margin:10px 0 0;padding:0;max-height:300px;overflow-y:auto}
@@ -103,7 +104,7 @@ textarea.field{height:96px;resize:vertical}
   </main>
 
   <aside class="panel">
-    <section id="secLogin" hidden>
+    <section class="s-login" id="secLogin" hidden>
       <h2 id="loginHead">เข้าหน้าสตรีมเมอร์</h2>
       <p class="note" id="loginNote"></p>
       <form id="login">
@@ -114,14 +115,15 @@ textarea.field{height:96px;resize:vertical}
       </form>
     </section>
 
-    <section>
-      <label for="prize" style="margin-top:0">หัวข้อที่โชว์บนไลฟ์</label>
+    <section class="s-show">
+      <h2>หน้าจอไลฟ์</h2>
+      <label for="prize">หัวข้อที่โชว์บนไลฟ์</label>
       <input class="field" id="prize" maxlength="40" placeholder="สุ่มแจกของ">
       <div class="row"><button class="btn" id="open"></button></div>
       <p class="note" id="openNote"></p>
     </section>
 
-    <section>
+    <section class="s-tiktok">
       <h2>ดึงชื่อจากคอมเมนต์ TikTok</h2>
       <p class="note" id="tkNote">ใช้บนคอม เปิดโปรแกรม TikFinity แล้วเชื่อมกับไลฟ์ของคุณก่อน จากนั้นกดเชื่อมต่อ</p>
       <label for="word">นับเฉพาะคอมเมนต์ที่มีคำว่า</label>
@@ -130,14 +132,14 @@ textarea.field{height:96px;resize:vertical}
       <p class="status" id="tkMsg" role="status"></p>
     </section>
 
-    <section id="secLink" hidden>
+    <section class="s-link" id="secLink" hidden>
       <h2>ลิงก์ให้คนดูลงชื่อ</h2>
       <p class="status" id="link"></p>
       <p class="note">ใส่ในไบโอ TikTok หรือให้คนดูพิมพ์ตามที่เห็นบนจอ ชื่อจะเข้ามาเอง</p>
       <div class="row"><button class="btn" id="copyLink">คัดลอกลิงก์</button></div>
     </section>
 
-    <section>
+    <section class="s-add">
       <h2>ใส่ชื่อเอง</h2>
       <label for="paste">วางทีเดียวได้หลายชื่อ บรรทัดละชื่อ</label>
       <textarea class="field" id="paste"></textarea>
@@ -145,20 +147,21 @@ textarea.field{height:96px;resize:vertical}
       <p class="status" id="addMsg" role="status"></p>
     </section>
 
-    <section>
+    <section class="s-pool">
       <h2 id="poolHead"></h2>
       <input class="field" id="find" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ">
       <ul class="list" id="pool"></ul>
       <p class="note" id="poolMore"></p>
     </section>
 
-    <section>
+    <section class="s-wins">
       <h2>ผู้ได้รางวัล</h2>
+      <p class="note" id="winsNone">ยังไม่มีผู้ได้รางวัล กดสุ่มชื่อแล้วผลจะมาอยู่ตรงนี้</p>
       <ul class="list" id="wins"></ul>
       <div class="row"><button class="btn" id="copyWins">คัดลอกรายชื่อ</button></div>
     </section>
 
-    <section>
+    <section class="s-reset">
       <button class="btn" id="reset">เริ่มรอบใหม่ ล้างชื่อทั้งหมด</button>
     </section>
   </aside>
@@ -260,6 +263,7 @@ function paint() {
   $("go").disabled = busy || (!n && !current);
   $("go").textContent = busy ? "กำลังสุ่ม" : current ? "เก็บผลนี้ ไปต่อ" : "สุ่มชื่อ";
 
+  $("open").classList.toggle("off", !s.open);
   $("open").textContent = s.open ? "ปิดรับชื่อ" : "เปิดรับชื่อ";
   $("openNote").textContent = s.open ? "ตอนนี้เปิดรับชื่ออยู่" : "ปิดรับชื่ออยู่ ชื่อใหม่จะไม่เข้ามา";
   $("mute").textContent = s.muted ? "เปิดเสียง" : "ปิดเสียง";
@@ -270,6 +274,7 @@ function paint() {
   const hits = q ? s.entries.filter((e) => e.key.includes(q) || e.name.toLowerCase().includes(q)) : s.entries;
   $("pool").replaceChildren(...hits.slice(-SHOWN).reverse().map((e) => {
     const li = document.createElement("li"), sp = document.createElement("span"), x = document.createElement("button");
+    li.className = "k" + (e.no % 6);
     sp.textContent = `${e.no}. ${e.name} ${e.id}`;
     x.textContent = "×"; x.setAttribute("aria-label", "ลบ " + e.name); x.disabled = busy;
     x.addEventListener("click", () => { s.entries = s.entries.filter((o) => o !== e); keys.delete(e.key); save(); render(); });
@@ -285,6 +290,7 @@ function paint() {
     if (w.absent) { const sm = document.createElement("small"); sm.textContent = "ไม่อยู่"; li.append(sm); }
     return li;
   }));
+  $("winsNone").hidden = shownWins.length > 0;
   $("copyWins").disabled = !shownWins.some((w) => !w.absent);
 }
 
@@ -396,6 +402,7 @@ function tkLost() {
 }
 $("tk").addEventListener("click", () => {
   tkWanted = !tkWanted;
+  $("tk").classList.toggle("off", tkWanted);
   $("tk").textContent = tkWanted ? "หยุดดึงชื่อ" : "เชื่อมต่อ";
   clearTimeout(tkRetry);
   if (tkWanted) tkConnect();

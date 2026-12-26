@@ -3,7 +3,7 @@
 window.makeStage3d = (stage, calm) => {
   const T = window.THREE;
   const N = 12, STEP = (Math.PI * 2) / N, RAD = 3.7;
-  const INK = "#14213d", GREEN = "#2fb62a", GOLD = "#ffcf24";
+  const INK = "#14213d", GREEN = ["#8df06f", "#35bd2f", "#1f8f2a"], PINK = ["#ffb3d6", "#ff4f9a", "#cf2a74"], GOLD = "#ffcf24";
   const face = (size) => `600 ${size}px Mitr,"Noto Sans Thai",sans-serif`;
 
   let renderer;
@@ -13,21 +13,12 @@ window.makeStage3d = (stage, calm) => {
   renderer.domElement.setAttribute("aria-hidden", "true");
   stage.prepend(renderer.domElement);
   stage.classList.add("d3", "farm");
-  const css = document.createElement("style");
-  css.textContent = `
-.farm,.farm.won{background:linear-gradient(#2f9bf0,#8fdcff 46%);color:#fff}
-.farm h1,.farm .how{paint-order:stroke fill;-webkit-text-stroke:.24em #14213d;stroke-linejoin:round}
-.farm .how{font-weight:600}
-.farm .go,.farm.won .go{background:#ffcf24;color:#14213d;border:4px solid #14213d;border-radius:12px;box-shadow:inset 0 -7px #e39a00}
-.farm .go:active{box-shadow:inset 0 3px #e39a00}
-.farm .go:disabled{background:#9fb4c4;color:#14213d;box-shadow:inset 0 -7px #7d93a5}
-.farm .again{background:#fff;color:#14213d;border:3px solid #14213d}
-.farm .tools button,.farm.won .tools button{background:#14213d}`;
-  document.head.append(css);
+  document.documentElement.classList.add("farm-ui"); // หน้าตาเมนูอยู่ใน stage-egg.css
 
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 0.1, 120);
-  scene.add(camera, new T.AmbientLight("#fff", 1.9));
-  const sun = new T.DirectionalLight("#fff4d6", 2.3);
+  scene.add(camera, new T.HemisphereLight("#eaf7ff", "#ffe9c4", 2.7));
+  scene.fog = new T.Fog("#bfe9ff", 17, 42);
+  const sun = new T.DirectionalLight("#fff0c9", 2.2);
   sun.position.set(-4, 8, 7);
   scene.add(sun);
   const lambert = (color) => new T.MeshLambertMaterial({ color });
@@ -36,8 +27,9 @@ window.makeStage3d = (stage, calm) => {
   /* ---------- บล็อก ---------- */
   const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   // cells: Map "x,y,z" -> สี สร้างเฉพาะด้านที่มองเห็น
-  function blocks(cells, size) {
-    const pos = [], nor = [], col = [], c = new T.Color();
+  // shade: ไล่เงาจากล่างขึ้นบน ให้ชิ้นงานดูมีน้ำหนัก
+  function blocks(cells, size, shade = 0) {
+    const pos = [], nor = [], col = [], c = new T.Color(), top = Math.max(...[...cells.keys()].map((k) => +k.split(",")[1]));
     for (const [key, color] of cells) {
       const p = key.split(",").map(Number);
       c.set(color);
@@ -46,7 +38,7 @@ window.makeStage3d = (stage, calm) => {
         const axis = d.findIndex((v) => v), u = (axis + 1) % 3, v = (axis + 2) % 3;
         const corner = (a, b) => { const q = [...p]; q[axis] += d[axis] / 2; q[u] += a / 2; q[v] += b / 2; return q.map((x) => x * size); };
         const quad = d[axis] > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]];
-        for (const [a, b] of quad) { pos.push(...corner(a, b)); nor.push(...d); col.push(c.r, c.g, c.b); }
+        for (const [a, b] of quad) { const q = corner(a, b), m = 1 - shade * (1 - Math.max(0, q[1]) / size / top); pos.push(...q); nor.push(...d); col.push(c.r * m, c.g * m, c.b * m); }
       }
     }
     const g = new T.BufferGeometry();
@@ -73,7 +65,7 @@ window.makeStage3d = (stage, calm) => {
     }
     return cells;
   }
-  const shells = SHELLS.map(eggCells), eggs = shells.map((c) => blocks(c, CELL));
+  const shells = SHELLS.map(eggCells), eggs = shells.map((c) => blocks(c, CELL, 0.45));
 
   function box(cells, x0, x1, y0, y1, z0, z1, color) {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) cells.set([x, y, z].join(), color);
@@ -118,12 +110,27 @@ window.makeStage3d = (stage, calm) => {
     box(farm, x, x, 0, h, z, z, "#8a4b22");
     box(farm, x - 2, x + 2, h, h + 2, z - 2, z + 2, "#2f9e3a"); box(farm, x - 1, x + 1, h + 3, h + 3, z - 1, z + 1, "#46b84f");
   }
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const back = new T.Mesh(blocks(farm, 0.36), painted);
   back.position.y = 0.18;
   scene.add(back);
+  const meadow = new Map(); // ดอกไม้กับกอหญ้า
+  for (let i = 0; i < 150; i++) {
+    const a = rand() * Math.PI * 2, d = 4.9 + rand() * 6, x = Math.round((Math.sin(a) * d) / 0.13), z = Math.round((Math.cos(a) * d) / 0.13);
+    if (z > 70) continue;
+    if (i % 3) { meadow.set([x, 0, z].join(), "#3fa524"); meadow.set([x + 1, 0, z].join(), "#4db52c"); meadow.set([x, 1, z].join(), "#4db52c"); continue; }
+    const petal = ["#ff6fb1", "#ffffff", "#ffcf24", "#b06bff"][i % 4];
+    box(meadow, x, x, 0, 1, z, z, "#3fa524");
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) meadow.set([x + u, 2, z + v].join(), petal);
+    meadow.set([x, 2, z].join(), petal === "#ffcf24" ? "#ff8a3c" : "#ffcf24");
+  }
+  const flowers = new T.Mesh(blocks(meadow, 0.13), painted);
+  flowers.position.y = 0.06;
+  scene.add(flowers);
   const sky = new Map();
   for (const [x, y] of [[-20, 16], [6, 21], [24, 15], [-6, 27]]) { box(sky, x, x + 7, y, y, 0, 2, "#ffffff"); box(sky, x + 2, x + 5, y + 1, y + 1, 0, 2, "#ffffff"); }
-  const clouds = new T.Mesh(blocks(sky, 0.36), new T.MeshBasicMaterial({ vertexColors: true }));
+  const clouds = new T.Mesh(blocks(sky, 0.36), new T.MeshBasicMaterial({ vertexColors: true, fog: false }));
   clouds.position.set(0, 0, -11);
   scene.add(clouds);
 
@@ -136,12 +143,23 @@ window.makeStage3d = (stage, calm) => {
     m.position.set(Math.sin(a) * RAD, 0.05, Math.cos(a) * RAD); m.rotation.y = a;
     slats.add(m);
   }
+  // แท่นเรืองแสงตรงช่องที่ถูกเลือก
+  const pad = new T.Mesh(new T.RingGeometry(0.62, 0.8, 40), new T.MeshBasicMaterial({ color: "#ffe873", transparent: true }));
+  pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.075, RAD);
+  const soft = document.createElement("canvas");
+  soft.width = soft.height = 64;
+  const sc = soft.getContext("2d"), glow = sc.createRadialGradient(32, 32, 4, 32, 32, 32);
+  glow.addColorStop(0, "rgba(16,32,40,.6)"); glow.addColorStop(1, "rgba(16,32,40,0)");
+  sc.fillStyle = glow; sc.fillRect(0, 0, 64, 64);
+  const shadowMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(soft), transparent: true, depthWrite: false });
+  const shadow = (size) => { const m = new T.Mesh(new T.PlaneGeometry(size, size), shadowMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.065; scene.add(m); return m; };
+  shadow(4.6);
   // ไข่ยักษ์กลางลาน
-  const giant = new T.Mesh(blocks(eggCells((x, y, z) => (spot(x, y, z, 1.1) ? "#fff3b0" : GOLD)), CELL * 1.65), painted);
+  const giant = new T.Mesh(blocks(eggCells((x, y, z) => (spot(x, y, z, 1.1) ? "#fff3b0" : GOLD)), CELL * 1.65, 0.4), painted);
   giant.position.y = 0.55;
   const stand = new T.Mesh(new T.BoxGeometry(2.4, 0.45, 2.4), lambert("#8d99ae"));
   stand.position.y = 0.22;
-  scene.add(belt, ...kerbs, slats, giant, stand);
+  scene.add(belt, ...kerbs, slats, giant, stand, pad);
 
   /* ---------- ไข่กับป้ายชื่อ ---------- */
   function makeSign(w, h, px) {
@@ -151,16 +169,22 @@ window.makeStage3d = (stage, calm) => {
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
     return { canvas, map, mesh: new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.4 })) };
   }
-  function print(sign, e, color) {
-    const c = sign.canvas.getContext("2d"), w = sign.canvas.width, h = sign.canvas.height, b = h * 0.06;
+  function print(sign, e, tones) {
+    const c = sign.canvas.getContext("2d"), w = sign.canvas.width, h = sign.canvas.height;
+    let b = h * 0.06;
     c.clearRect(0, 0, w, h);
     sign.mesh.visible = !!e;
     if (e) {
-      c.fillStyle = INK; c.beginPath(); c.roundRect(0, 0, w, h, h * 0.2); c.fill();
-      c.fillStyle = color; c.beginPath(); c.roundRect(b, b, w - b * 2, h - b * 2, h * 0.15); c.fill();
+      const plate = (inset, fill, round) => { c.fillStyle = fill; c.beginPath(); c.roundRect(inset, inset, w - inset * 2, h - inset * 2, h * round); c.fill(); };
+      const [light, main, dark] = tones;
+      plate(0, INK, 0.24);
+      if (sign === title) { plate(b * 0.8, GOLD, 0.21); plate(b * 1.9, INK, 0.17); b *= 2.5; }
+      plate(b, dark, 0.17);
+      c.fillStyle = main; c.beginPath(); c.roundRect(b, b, w - b * 2, h * 0.92 - b * 2, h * 0.17); c.fill();
+      c.fillStyle = light; c.beginPath(); c.roundRect(b + h * 0.05, b + h * 0.04, w - (b + h * 0.05) * 2, h * 0.09, h * 0.05); c.fill();
       c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round"; c.strokeStyle = INK;
       const write = (text, size, min, y) => {
-        const s = window.fitText(c, text, face, size, min, w * 0.88);
+        const s = window.fitText(c, text, face, size, min, w * (sign === title ? 0.8 : 0.88));
         c.lineWidth = parseFloat(c.font.split(" ")[1]) * 0.22;
         c.strokeText(s, w / 2, y); c.fillStyle = "#fff"; c.fillText(s, w / 2, y);
       };
@@ -172,12 +196,12 @@ window.makeStage3d = (stage, calm) => {
   const faces = Array.from({ length: N }, (_, i) => {
     const sign = makeSign(2.35, 0.66, 720), egg = new T.Mesh(eggs[i % eggs.length], painted);
     scene.add(egg, sign.mesh);
-    return { sign, egg, kind: i % eggs.length };
+    return { sign, egg, shade: shadow(1.7), kind: i % eggs.length };
   });
   const ring = window.makeRing(faces, (f) => print(f.sign, f.e, GREEN), 0.35);
 
   /* ---------- ฟักไข่ ---------- */
-  const hero = new T.Mesh(eggs[0], painted), pet = new T.Mesh(blocks(petCells(), CELL), painted), title = makeSign(3.2, 1, 1280);
+  const hero = new T.Mesh(eggs[0], painted), pet = new T.Mesh(blocks(petCells(), CELL, 0.25), painted), title = makeSign(3.2, 1, 1280);
   const rays = new T.Group();
   for (let i = 0; i < 10; i++) {
     const m = new T.Mesh(new T.ConeGeometry(0.42, 5, 4, 1, true), new T.MeshBasicMaterial({ color: "#fff7b8", transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false }));
@@ -195,6 +219,7 @@ window.makeStage3d = (stage, calm) => {
 
   const dummy = new T.Object3D(), tint = new T.Color(), HOP = 0.55, KNOCKS = [0.75, 1.3, 1.8], BURST = 2.35, BIG = 1.55;
   const base = { x: 0, y: 0.12, z: RAD + 0.7 };
+  const PARTY = ["#ff4f9a", "#ffcf24", "#ffffff", "#28a8f5", "#a64bf0"];
   let hatch = null, bitList = [];
   // เศษเปลือกเริ่มจากตำแหน่งบล็อกจริงบนไข่ power 0 = แค่ร่วง, 1 = แตกกระจาย
   function chips(kind, count, power, now) {
@@ -202,7 +227,7 @@ window.makeStage3d = (stage, calm) => {
     for (let i = 0; i < count; i++) {
       const [key, color] = cells[Math.floor(Math.random() * cells.length)], [x, y, z] = key.split(",").map((v) => v * CELL * BIG);
       const a = Math.atan2(x, z) + Math.random() * 0.6 - 0.3, v = power ? 1.5 + Math.random() * 3.2 : 0.7;
-      bitList.push({ x: base.x + x, y: base.y + y, z: base.z + z, vx: Math.sin(a) * v, vy: power ? 2.5 + Math.random() * 4.5 : 1.2, vz: Math.cos(a) * v * 0.7, r: Math.random() * 6, t0: now, color, s: power ? BIG * (0.8 + Math.random()) : 1 });
+      bitList.push({ x: base.x + x, y: base.y + y, z: base.z + z, vx: Math.sin(a) * v, vy: power ? 2.5 + Math.random() * 4.5 : 1.2, vz: Math.cos(a) * v * 0.7, r: Math.random() * 6, t0: now, color: power && i % 2 ? PARTY[i % PARTY.length] : color, s: power ? BIG * (0.8 + Math.random()) : 1 });
     }
     bitList = bitList.slice(-BITS);
     bitList.forEach((b, i) => bits.setColorAt(i, tint.set(b.color)));
@@ -221,7 +246,7 @@ window.makeStage3d = (stage, calm) => {
   function win(e) {
     const f = ring.front();
     hero.visible = f.egg.visible = f.sign.mesh.visible = false;
-    print(title, e, "#ff4f9a");
+    print(title, e, PINK);
     pet.visible = rays.visible = true;
     ring.mode = "won"; wonAt = performance.now();
     if (!calm) chips(f.kind, BITS, 1, wonAt);
@@ -257,6 +282,7 @@ window.makeStage3d = (stage, calm) => {
       const d = f.k - offset, a = d * STEP, x = -Math.sin(a) * RAD, z = Math.cos(a) * RAD;
       const near = smooth(clamp(1 - Math.abs(d) * 1.9)), pop = Math.sin(f.pop * Math.PI);
       f.egg.position.set(x, 0.12 + pop * 0.5 + near * 0.05, z);
+      f.shade.position.x = x; f.shade.position.z = z;
       f.egg.rotation.y = a * 2;
       f.egg.scale.setScalar(0.85 + near * 0.3);
       f.sign.mesh.position.set(x * (1 - near * 0.3), 0.36 + near * 1.78 + pop * 0.3, z + 0.75 - near * 0.3);
@@ -264,6 +290,7 @@ window.makeStage3d = (stage, calm) => {
       f.sign.mesh.visible = !!f.e && z > 0.6 && f.egg.visible;
     });
     slats.rotation.y = offset * STEP;
+    pad.material.opacity = calm ? 0.9 : 0.65 + Math.sin(now / (mode === "spin" ? 70 : 420)) * 0.35;
     if (!calm) { giant.rotation.y = now / 4000; clouds.position.x = Math.sin(now / 16000) * 2; }
 
     if (hatch) {
@@ -279,13 +306,13 @@ window.makeStage3d = (stage, calm) => {
     if (mode === "won") {
       const t = calm ? 9 : (now - wonAt) / 1000, up = calm ? 0 : Math.abs(Math.sin(t * 4.2)) * 0.32 * Math.exp(-t * 0.25);
       pet.position.set(0, base.y + up, base.z);
-      pet.scale.setScalar(1.12 * bounce(clamp(t / 0.35)));
+      pet.scale.setScalar(1.02 * bounce(clamp(t / 0.35)));
       pet.rotation.y = calm ? 0 : Math.sin(t * 1.7) * 0.3;
       rays.position.set(0, 0.95, base.z - 1.1);
       rays.rotation.z = calm ? 0 : t * 0.35;
       rays.scale.setScalar(clamp(t / 0.5));
-      const near = 5, scale = Math.min((halfW * near * 2 * 0.9) / 3.2, halfH * near * 2 * 0.21);
-      title.mesh.position.set(0, halfH * near * 0.36, -near);
+      const near = 5, scale = Math.min((halfW * near * 2 * 0.9) / 3.2, halfH * near * 2 * 0.18);
+      title.mesh.position.set(0, halfH * near * 0.31, -near);
       title.mesh.scale.setScalar(Math.max(0.01, scale * bounce(clamp((t - 0.15) / 0.4))));
       title.mesh.visible = t > 0.15;
     }
